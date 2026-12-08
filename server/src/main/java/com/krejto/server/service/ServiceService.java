@@ -15,10 +15,14 @@ import com.krejto.server.repository.TypeOfServiceRepository;
 import com.krejto.server.repository.UserRepository;
 import jakarta.transaction.Transactional;
 import org.jspecify.annotations.NonNull;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.jpa.domain.Specification;
+import org.springframework.web.multipart.MultipartFile;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.*;
 
+import javax.imageio.ImageIO;
 import java.security.Principal;
 import java.util.ArrayList;
 import java.util.List;
@@ -31,13 +35,21 @@ public class ServiceService {
     private final LocationRepository locationRepository;
     private final TypeOfServiceRepository typeOfServiceRepository;
     private final ServiceFilter serviceFilter;
+    private final S3Client s3Client;
 
-    public ServiceService(ServiceRepository serviceRepository, UserRepository userRepository, LocationRepository locationRepository, TypeOfServiceRepository typeOfServiceRepository, ServiceFilter serviceFilter) {
+    @Value("${application.cloudflare.r2.bucket-name}")
+    private String bucketName;
+
+    @Value("${application.cloudflare.r2.public-url}")
+    private String publicUrl;
+
+    public ServiceService(ServiceRepository serviceRepository, UserRepository userRepository, LocationRepository locationRepository, TypeOfServiceRepository typeOfServiceRepository, ServiceFilter serviceFilter, S3Client s3Client) {
         this.serviceRepository = serviceRepository;
         this.userRepository = userRepository;
         this.locationRepository = locationRepository;
         this.typeOfServiceRepository = typeOfServiceRepository;
         this.serviceFilter = serviceFilter;
+        this.s3Client = s3Client;
     }
 
     public Page<ServiceDTO.GetServiceResponse> getServicesByQuery(ServiceDTO.GetServiceRequest getServiceRequest) {
@@ -57,7 +69,7 @@ public class ServiceService {
         return getServiceResponseList;
     }
 
-    public ServiceDTO.CreateServiceResponse createService(ServiceDTO.CreateServiceRequest createServiceRequest, Principal principal) {
+    public ServiceDTO.CreateServiceResponse createService(ServiceDTO.CreateServiceRequest createServiceRequest, Principal principal) throws Exception {
         User user = userRepository.findByEmail(principal.getName()).orElseThrow(() -> new UserNotFound(principal.getName()));
 
         List<Service> userServices = serviceRepository.findByUserId(user.getId());
@@ -75,6 +87,15 @@ public class ServiceService {
         });
 
         TypeOfService typeOfService = typeOfServiceRepository.findById(createServiceRequest.typeOfServiceId()).orElse(null);
+
+        List<MultipartFile> files = createServiceRequest.files() == null ? List.of() : createServiceRequest.files();
+        if (files.size() > 3) throw new Exception("Max 3 images");
+
+        List<String> links = new ArrayList<>();
+        for (MultipartFile file : files) {
+            String linkToFile = uploadFile(file);
+            links.add(linkToFile);
+        }
 
         Service service = new Service(user, locations, typeOfService, createServiceRequest.description(),createServiceRequest.price(), createServiceRequest.address());
 
@@ -146,5 +167,32 @@ public class ServiceService {
 
         TypeOfServiceDTO.GetTypeOfServiceResponse getTypeOfServiceResponse = new TypeOfServiceDTO.GetTypeOfServiceResponse(typeOfService.getId(), typeOfService.getServiceName(), typeOfService.getServiceDescription());
         return new ServiceDTO.GetServiceResponse(service.getId(), getUserResponse, getLocationResponseList, getTypeOfServiceResponse, service.getDescription(), service.getPrice(), service.getAddress(), service.getServiceReviews());
+    }
+
+    private String uploadFile(MultipartFile file) throws Exception {
+        if (file.getSize() > 5 * 1024 * 1024) throw new Exception("Max 5MB");
+        if (ImageIO.read(file.getInputStream()) == null) throw new Exception("Not a valid image");
+
+        String type = file.getContentType();
+        String ext = switch (type == null ? "" : type) {
+            case "image/png" -> ".png";
+            case "image/webp" -> ".webp";
+            default -> ".jpg";
+        };
+        String key = "services/" + UUID.randomUUID() + ext;
+
+        s3Client.putObject(PutObjectRequest.builder()
+                        .bucket(bucketName).key(key)
+                        .contentType(type)
+                        .cacheControl("public, max-age=31536000")
+                        .build(),
+                RequestBody.fromBytes(file.getBytes()));
+
+        return publicUrl + "/" + key;
+    }
+
+    private void deleteFile(String url) {
+        String key = url.substring(publicUrl.length() + 1);
+        s3Client.deleteObject(DeleteObjectRequest.builder().bucket(bucketName).key(key).build());
     }
 }
