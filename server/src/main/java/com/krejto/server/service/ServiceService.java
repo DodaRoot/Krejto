@@ -1,9 +1,6 @@
 package com.krejto.server.service;
 
-import com.krejto.server.exceptions.LocationsOrTypesNonExistent;
-import com.krejto.server.exceptions.ServiceNotFound;
-import com.krejto.server.exceptions.UserNotFound;
-import com.krejto.server.exceptions.UserServiceExists;
+import com.krejto.server.exceptions.*;
 import com.krejto.server.model.dto.LocationDTO;
 import com.krejto.server.model.dto.ServiceDTO;
 import com.krejto.server.model.dto.TypeOfServiceDTO;
@@ -23,6 +20,7 @@ import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.*;
 
 import javax.imageio.ImageIO;
+import java.io.IOException;
 import java.security.Principal;
 import java.util.ArrayList;
 import java.util.List;
@@ -69,7 +67,7 @@ public class ServiceService {
         return getServiceResponseList;
     }
 
-    public ServiceDTO.CreateServiceResponse createService(ServiceDTO.CreateServiceRequest createServiceRequest, Principal principal) throws Exception {
+    public ServiceDTO.CreateServiceResponse createService(ServiceDTO.CreateServiceRequest createServiceRequest, Principal principal) {
         User user = userRepository.findByEmail(principal.getName()).orElseThrow(() -> new UserNotFound(principal.getName()));
 
         List<Service> userServices = serviceRepository.findByUserId(user.getId());
@@ -89,12 +87,17 @@ public class ServiceService {
         TypeOfService typeOfService = typeOfServiceRepository.findById(createServiceRequest.typeOfServiceId()).orElse(null);
 
         List<MultipartFile> files = createServiceRequest.files() == null ? List.of() : createServiceRequest.files();
-        if (files.size() > 3) throw new Exception("Max 3 images");
+        if (files.size() > 3) throw new InvalidImages("Max 3 images");
 
-        List<String> links = new ArrayList<>();
-        for (MultipartFile file : files) {
-            String linkToFile = uploadFile(file);
-            links.add(linkToFile);
+        List<String> urls = new ArrayList<>();
+        try {
+            for (MultipartFile file : files) {
+                String linkToFile = uploadFile(file);
+                urls.add(linkToFile);
+            }
+        } catch (Exception e) {
+            urls.forEach(this::deleteFile);
+            throw e instanceof RuntimeException runtimeException ? runtimeException : new RuntimeException(e);
         }
 
         Service service = new Service(user, locations, typeOfService, createServiceRequest.description(),createServiceRequest.price(), createServiceRequest.address());
@@ -169,9 +172,9 @@ public class ServiceService {
         return new ServiceDTO.GetServiceResponse(service.getId(), getUserResponse, getLocationResponseList, getTypeOfServiceResponse, service.getDescription(), service.getPrice(), service.getAddress(), service.getServiceReviews());
     }
 
-    private String uploadFile(MultipartFile file) throws Exception {
-        if (file.getSize() > 5 * 1024 * 1024) throw new Exception("Max 5MB");
-        if (ImageIO.read(file.getInputStream()) == null) throw new Exception("Not a valid image");
+    private String uploadFile(MultipartFile file) throws IOException {
+        if (file.getSize() > 5 * 1024 * 1024) throw new InvalidImages("Max 5MB");
+        if (ImageIO.read(file.getInputStream()) == null) throw new InvalidImages("Not a valid image");
 
         String type = file.getContentType();
         String ext = switch (type == null ? "" : type) {
