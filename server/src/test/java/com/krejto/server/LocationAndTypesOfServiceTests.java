@@ -1,4 +1,4 @@
-package com.krejto.server.service;
+package com.krejto.server;
 
 import com.krejto.server.exceptions.LocationOrTypesAlreadyExist;
 import com.krejto.server.exceptions.LocationsOrTypesNonExistent;
@@ -8,6 +8,7 @@ import com.krejto.server.model.entity.Location;
 import com.krejto.server.model.entity.TypeOfService;
 import com.krejto.server.repository.LocationRepository;
 import com.krejto.server.repository.TypeOfServiceRepository;
+import com.krejto.server.service.LocationAndTypesOfService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;

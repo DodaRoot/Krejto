@@ -1,4 +1,4 @@
-package com.krejto.server.service;
+package com.krejto.server;
 
 import com.krejto.server.config.securityFilterChain.JWTService;
 import com.krejto.server.exceptions.RoleNotFound;
@@ -9,6 +9,7 @@ import com.krejto.server.model.entity.Role;
 import com.krejto.server.model.entity.User;
 import com.krejto.server.repository.RoleRepository;
 import com.krejto.server.repository.UserRepository;
+import com.krejto.server.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

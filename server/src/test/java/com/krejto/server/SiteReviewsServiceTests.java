@@ -1,4 +1,4 @@
-package com.krejto.server.service;
+package com.krejto.server;
 
 import com.krejto.server.exceptions.ReviewsNotFound;
 import com.krejto.server.exceptions.UserNotFound;
@@ -8,6 +8,7 @@ import com.krejto.server.model.entity.SiteReview;
 import com.krejto.server.model.entity.User;
 import com.krejto.server.repository.ReviewsRepository;
 import com.krejto.server.repository.UserRepository;
+import com.krejto.server.service.SiteReviewsService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
