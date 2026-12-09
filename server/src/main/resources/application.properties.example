@@ -3,6 +3,9 @@ spring.datasource.url=jdbc:postgresql://localhost:5000/krejto_db
 spring.datasource.username=krejto_user
 spring.datasource.password=krejto_password
 
+spring.servlet.multipart.max-file-size=5MB
+spring.servlet.multipart.max-request-size=15MB
+
 spring.jpa.hibernate.ddl-auto=validate
 spring.jpa.show-sql=true
 spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.PostgreSQLDialect
@@ -16,3 +19,10 @@ spring.flyway.baseline-description=init
 // Example jwt secrets
 jwt.secret=N+7qdAR2pXfVStBK+51p30Y8l/c5mVrvf/ub3PdKqoQ=\n
 jwt.expiration=1800000
+
+// Example cloudflare secrets
+cloudflare.r2.access-key=<your-access-key>
+cloudflare.r2.secret-key=<your-secret-key>
+cloudflare.r2.bucket-name=<your-bucket-name>
+cloudflare.r2.endpoint=<your-endpoint>
+cloudflare.r2.public-url=<your-public-url>

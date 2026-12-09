@@ -29,7 +29,7 @@ public class ServiceDTO {
             @RequestParam(defaultValue = "")
             String sort) {}
 
-    public record GetServiceResponse(UUID id, UserDTO.GetUserResponse getUserResponse, List<LocationDTO.GetLocationResponse> getLocationsResponses, TypeOfServiceDTO.GetTypeOfServiceResponse getTypeOfServiceResponse, String description, BigDecimal price, String address, List<ServiceReview> serviceReviews) {}
+    public record GetServiceResponse(UUID id, UserDTO.GetUserResponse getUserResponse, List<LocationDTO.GetLocationResponse> getLocationsResponses, TypeOfServiceDTO.GetTypeOfServiceResponse getTypeOfServiceResponse, String description, BigDecimal price, String address, List<String> imageUrls, List<ServiceReview> serviceReviews) {}
 
     public record CreateServiceRequest(
             @NotNull(message = "Location id is required")
@@ -50,7 +50,7 @@ public class ServiceDTO {
             String address
     ) {}
 
-    public record CreateServiceResponse(UUID id, UUID userId, List<UUID> locationsIds, UUID typeOfServiceId, String description, BigDecimal price, String address) {}
+    public record CreateServiceResponse(UUID id, UUID userId, List<UUID> locationsIds, UUID typeOfServiceId, String description, BigDecimal price, String address, List<String> imageUrls, List<ServiceReview> serviceReviews) {}
 
     public record UpdateServiceRequest(
             @NotNull(message = "Location id is required")
@@ -65,7 +65,9 @@ public class ServiceDTO {
             @NotNull(message = "Price is required")
             BigDecimal price,
 
+            List<MultipartFile> files,
+
             String address ) {}
 
-    public record UpdateServiceResponse(UUID id, UUID userId, List<UUID> locationsIds, UUID typeOfServiceId, String description, BigDecimal price, String address) {}
+    public record UpdateServiceResponse(UUID id, UUID userId, List<UUID> locationsIds, UUID typeOfServiceId, String description, BigDecimal price, String address, List<String> imageUrls, List<ServiceReview> serviceReviews) {}
 }

@@ -11,6 +11,7 @@ import com.krejto.server.repository.ServiceRepository;
 import com.krejto.server.repository.TypeOfServiceRepository;
 import com.krejto.server.repository.UserRepository;
 import jakarta.transaction.Transactional;
+import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
@@ -26,6 +27,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+@Slf4j
 @org.springframework.stereotype.Service
 public class ServiceService {
     private final ServiceRepository serviceRepository;
@@ -84,34 +86,23 @@ public class ServiceService {
             locations.add(location);
         });
 
-        TypeOfService typeOfService = typeOfServiceRepository.findById(createServiceRequest.typeOfServiceId()).orElse(null);
+        TypeOfService typeOfService = typeOfServiceRepository.findById(createServiceRequest.typeOfServiceId())
+                .orElseThrow(() -> new LocationsOrTypesNonExistent("Type not found"));
 
-        List<MultipartFile> files = createServiceRequest.files() == null ? List.of() : createServiceRequest.files();
-        if (files.size() > 3) throw new InvalidImages("Max 3 images");
+        List<String> urls = uploadAll(createServiceRequest.files());
 
-        List<String> urls = new ArrayList<>();
         try {
-            for (MultipartFile file : files) {
-                String linkToFile = uploadFile(file);
-                urls.add(linkToFile);
-            }
-        } catch (Exception e) {
-            urls.forEach(this::deleteFile);
-            throw e instanceof RuntimeException runtimeException ? runtimeException : new RuntimeException(e);
+            Service service = new Service(user, locations, typeOfService, createServiceRequest.description(),
+                    createServiceRequest.price(), createServiceRequest.address(), urls);
+            serviceRepository.save(service);
+
+            List<UUID> locationIds = locations.stream().map(Location::getId).toList();
+            return new ServiceDTO.CreateServiceResponse(service.getId(), user.getId(), locationIds,
+                    typeOfService.getId(), service.getDescription(), service.getPrice(), service.getAddress(), service.getUrls(), service.getServiceReviews());
+        } catch (RuntimeException e) {
+            deleteFiles(urls);
+            throw e;
         }
-
-        Service service = new Service(user, locations, typeOfService, createServiceRequest.description(),createServiceRequest.price(), createServiceRequest.address());
-
-        serviceRepository.save(service);
-
-        List<UUID> locationIds = new ArrayList<>();
-
-        locations.forEach(location -> {
-            UUID locationId = location.getId();
-            locationIds.add(locationId);
-        });
-
-        return new ServiceDTO.CreateServiceResponse(service.getId(), service.getUser().getId(), locationIds, service.getTypeOfService().getId(), service.getDescription(), service.getPrice(), service.getAddress());
     }
 
     @Transactional
@@ -124,25 +115,33 @@ public class ServiceService {
             throw new ServiceNotFound("User does not own this service");
         }
 
-        List<Location> locations = new ArrayList<>();
-        updateServiceRequest.locationsIds().forEach(locationId -> {
-            Location location = locationRepository.findById(locationId).orElse(null);
-            locations.add(location);
-        });
+        List<Location> locations = updateServiceRequest.locationsIds().stream()
+                .map(lid -> locationRepository.findById(lid)
+                        .orElseThrow(() -> new LocationsOrTypesNonExistent("Location not found")))
+                .toList();
+        TypeOfService type = typeOfServiceRepository.findById(updateServiceRequest.typeOfServiceId())
+                .orElseThrow(() -> new LocationsOrTypesNonExistent("Type not found"));
 
-        service.setLocations(locations);
-        service.setTypeOfService(typeOfServiceRepository.findById(updateServiceRequest.typeOfServiceId()).orElse(null));
+        List<MultipartFile> files = updateServiceRequest.files();
+        boolean replaceImages = files != null && !files.isEmpty();
+        List<String> oldUrls = new ArrayList<>(service.getUrls());
+
+        if (replaceImages) {
+            List<String> newUrls = uploadAll(files);
+            service.setUrls(newUrls);
+        }
+
+        service.setLocations(new ArrayList<>(locations));
+        service.setTypeOfService(type);
         service.setDescription(updateServiceRequest.description());
         service.setPrice(updateServiceRequest.price());
         service.setAddress(updateServiceRequest.address());
 
-        List<UUID> locationIds = new ArrayList<>();
-        locations.forEach(location -> {
-            UUID locationId = location.getId();
-            locationIds.add(locationId);
-        });
+        if (replaceImages) deleteFiles(oldUrls);
 
-        return new ServiceDTO.UpdateServiceResponse(service.getId(), service.getUser().getId(), locationIds, service.getTypeOfService().getId(), service.getDescription(), service.getPrice(), service.getAddress());
+        return new ServiceDTO.UpdateServiceResponse(service.getId(), user.getId(),
+                locations.stream().map(Location::getId).toList(),
+                type.getId(), service.getDescription(), service.getPrice(), service.getAddress(), service.getUrls(), service.getServiceReviews());
     }
 
     public void deleteService(UUID id, Principal principal) {
@@ -154,7 +153,9 @@ public class ServiceService {
             throw new ServiceNotFound("User does not own this service");
         }
 
+        List<String> urls = new ArrayList<>(service.getUrls());
         serviceRepository.deleteById(id);
+        deleteFiles(urls);
     }
 
     private ServiceDTO.@NonNull GetServiceResponse getGetServiceResponse(Service service) {
@@ -169,7 +170,28 @@ public class ServiceService {
         });
 
         TypeOfServiceDTO.GetTypeOfServiceResponse getTypeOfServiceResponse = new TypeOfServiceDTO.GetTypeOfServiceResponse(typeOfService.getId(), typeOfService.getServiceName(), typeOfService.getServiceDescription());
-        return new ServiceDTO.GetServiceResponse(service.getId(), getUserResponse, getLocationResponseList, getTypeOfServiceResponse, service.getDescription(), service.getPrice(), service.getAddress(), service.getServiceReviews());
+        return new ServiceDTO.GetServiceResponse(service.getId(), getUserResponse, getLocationResponseList, getTypeOfServiceResponse, service.getDescription(), service.getPrice(), service.getAddress(), service.getUrls(), service.getServiceReviews());
+    }
+
+    private List<String> uploadAll(List<MultipartFile> files) {
+        List<MultipartFile> list = files == null ? List.of() : files;
+        if (list.size() > 3) throw new InvalidImages("Max 3 images");
+        List<String> urls = new ArrayList<>();
+        try {
+            for (MultipartFile f : list) urls.add(uploadFile(f));
+            return urls;
+        } catch (Exception e) {
+            deleteFiles(urls);
+            throw e instanceof RuntimeException re ? re : new RuntimeException(e);
+        }
+    }
+
+    private void deleteFiles(List<String> urls) {
+        for (String url : urls) {
+            try { deleteFile(url); } catch (Exception ignored) {
+                System.out.println(ignored.getMessage());
+            }
+        }
     }
 
     private String uploadFile(MultipartFile file) throws IOException {
@@ -177,16 +199,13 @@ public class ServiceService {
         if (ImageIO.read(file.getInputStream()) == null) throw new InvalidImages("Not a valid image");
 
         String type = file.getContentType();
-        String ext = switch (type == null ? "" : type) {
-            case "image/png" -> ".png";
-            case "image/webp" -> ".webp";
-            default -> ".jpg";
-        };
+        String ext = "image/png".equals(type) ? ".png" : ".jpg";
+        String contentType = "image/png".equals(type) ? "image/png" : "image/jpeg";
         String key = "services/" + UUID.randomUUID() + ext;
 
         s3Client.putObject(PutObjectRequest.builder()
                         .bucket(bucketName).key(key)
-                        .contentType(type)
+                        .contentType(contentType)
                         .cacheControl("public, max-age=31536000")
                         .build(),
                 RequestBody.fromBytes(file.getBytes()));

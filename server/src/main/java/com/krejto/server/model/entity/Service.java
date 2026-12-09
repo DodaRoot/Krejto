@@ -43,15 +43,18 @@ public class Service {
     @Column(updatable = false)
     private LocalDateTime createdAt;
 
+    private List<String> urls = new ArrayList<>();
+
     public Service() {}
 
-    public Service(User user, List<Location> locations, TypeOfService typeOfService, String description, BigDecimal price, String address) {
+    public Service(User user, List<Location> locations, TypeOfService typeOfService, String description, BigDecimal price, String address, List<String> urls) {
         this.user = user;
         this.locations = locations;
         this.typeOfService = typeOfService;
         this.description = description;
         this.price = price;
         this.address = address;
+        this.urls = urls;
     }
 
     public UUID getId() {
@@ -120,5 +123,13 @@ public class Service {
 
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public List<String> getUrls() {
+        return urls;
+    }
+
+    public void setUrls(List<String> urls) {
+        this.urls = urls;
     }
 }
