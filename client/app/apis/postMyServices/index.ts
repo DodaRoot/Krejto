@@ -17,13 +17,24 @@ async function saveMyService({ ...serviceData }: SaveMyServiceVariables) {
   }
 
   const serviceUrl = "http://localhost:3000/api/v1/service";
+  const formData = new FormData();
+  for (const locationId of serviceData.locationsIds) {
+    formData.append("locationsIds", locationId);
+  }
+  formData.append("typeOfServiceId", serviceData.typeOfServiceId);
+  formData.append("description", serviceData.description);
+  formData.append("price", String(serviceData.price));
+  formData.append("address", serviceData.address);
+  for (const file of serviceData.files) {
+    formData.append("files", file);
+  }
+
   const response = await fetch(serviceUrl, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
     },
-    body: JSON.stringify(serviceData),
+    body: formData,
   });
 
   if (!response.ok) {

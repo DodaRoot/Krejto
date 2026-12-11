@@ -43,6 +43,9 @@ export function isFilterService(value: unknown): value is FilterService {
     typeof value.description === "string" &&
     typeof value.price === "number" &&
     Number.isFinite(value.price) &&
+    (value.imageUrls === undefined ||
+      (Array.isArray(value.imageUrls) &&
+        value.imageUrls.every((url: unknown) => typeof url === "string"))) &&
     (typeof value.address === "string" || value.address === null) &&
     Array.isArray(locations) &&
     locations.every(
@@ -117,17 +120,26 @@ export default function ItemPage({ loaderData }: Route.ComponentProps) {
         <section className="space-y-6" aria-label={t("Service photos")}>
           <Carousel opts={{ loop: false }} className="mx-12">
             <CarouselContent>
-              {Array.from({ length: 3 }, (_, index) => (
-                <CarouselItem key={index}>
+              {service.imageUrls && service.imageUrls.length > 0 ? (
+                service.imageUrls.map((url, index) => (
+                  <CarouselItem key={url}>
+                    <img
+                      src={url}
+                      alt={t("Service photo {{number}}", { number: index + 1 })}
+                      className="aspect-[16/10] w-full rounded-xl object-cover"
+                      loading="lazy"
+                    />
+                  </CarouselItem>
+                ))
+              ) : (
+                <CarouselItem>
                   <Skeleton
                     className="aspect-[16/10] w-full rounded-xl"
                     role="img"
-                    aria-label={t("Service photo placeholder {{number}}", {
-                      number: index + 1,
-                    })}
+                    aria-label={t("No service photos")}
                   />
                 </CarouselItem>
-              ))}
+              )}
             </CarouselContent>
             <CarouselPrevious
               variant="outline"

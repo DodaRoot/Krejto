@@ -1,6 +1,7 @@
 package com.krejto.server;
 
 import com.krejto.server.exceptions.InvalidImages;
+import com.krejto.server.exceptions.ImageUploadRateLimitExceeded;
 import com.krejto.server.exceptions.LocationsOrTypesNonExistent;
 import com.krejto.server.exceptions.ServiceNotFound;
 import com.krejto.server.exceptions.UserNotFound;
@@ -16,6 +17,7 @@ import com.krejto.server.repository.ServiceRepository;
 import com.krejto.server.repository.TypeOfServiceRepository;
 import com.krejto.server.repository.UserRepository;
 import com.krejto.server.service.ServiceFilter;
+import com.krejto.server.service.ImageUploadRateLimiter;
 import com.krejto.server.service.ServiceService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -64,6 +66,8 @@ class ServiceServiceTests {
     private ServiceFilter serviceFilter;
     @Mock
     private S3Client s3Client;
+    @Mock
+    private ImageUploadRateLimiter imageUploadRateLimiter;
     @InjectMocks
     private ServiceService serviceService;
 
@@ -91,7 +95,7 @@ class ServiceServiceTests {
         when(typeOfServiceRepository.findById(typeId)).thenReturn(Optional.of(type));
 
         ServiceDTO.CreateServiceResponse response = serviceService.createService(
-                createRequest(List.of(locationId), typeId, "Fix leaking pipe", new BigDecimal("125.00"), "1 Main St", List.of()),
+                createRequest(List.of(locationId), typeId, "Fix leaking pipe", new BigDecimal("125.00"), "1 Main St", List.of(png("photo.png"))),
                 () -> user.getEmail());
 
         ArgumentCaptor<Service> serviceCaptor = ArgumentCaptor.forClass(Service.class);
@@ -104,12 +108,13 @@ class ServiceServiceTests {
                 () -> assertEquals("Fix leaking pipe", savedService.getDescription()),
                 () -> assertEquals(new BigDecimal("125.00"), savedService.getPrice()),
                 () -> assertEquals("1 Main St", savedService.getAddress()),
-                () -> assertTrue(savedService.getUrls().isEmpty()),
+                () -> assertEquals(1, savedService.getUrls().size()),
                 () -> assertEquals(userId, response.userId()),
                 () -> assertEquals(List.of(locationId), response.locationsIds()),
                 () -> assertEquals(typeId, response.typeOfServiceId())
         );
-        verifyNoInteractions(s3Client);
+        verify(imageUploadRateLimiter).checkAndRecord(userId);
+        verify(s3Client).putObject(any(PutObjectRequest.class), any(RequestBody.class));
     }
 
     @Test
@@ -192,7 +197,7 @@ class ServiceServiceTests {
     }
 
     @Test
-    void createServiceWithNullFilesUploadsNothing() throws Exception {
+    void createServiceRejectsNullFiles() {
         UUID userId = UUID.randomUUID();
         UUID typeId = UUID.randomUUID();
         User user = user("taylor@example.com", userId, "USER");
@@ -200,12 +205,13 @@ class ServiceServiceTests {
         when(serviceRepository.findByUserId(userId)).thenReturn(List.of());
         when(typeOfServiceRepository.findById(typeId)).thenReturn(Optional.of(type(typeId)));
 
-        serviceService.createService(
+        assertThrows(InvalidImages.class, () -> serviceService.createService(
                 createRequest(List.of(), typeId, "Fix pipe", BigDecimal.TEN, null, null),
-                () -> user.getEmail());
+                () -> user.getEmail()));
 
         verifyNoInteractions(s3Client);
-        verify(serviceRepository).save(any(Service.class));
+        verifyNoInteractions(imageUploadRateLimiter);
+        verify(serviceRepository, never()).save(any(Service.class));
     }
 
     @Test
@@ -217,7 +223,7 @@ class ServiceServiceTests {
         when(serviceRepository.findByUserId(userId)).thenReturn(List.of());
         when(typeOfServiceRepository.findById(typeId)).thenReturn(Optional.of(type(typeId)));
 
-        // real image bytes, but the client claims it is text/html
+        // PNG bytes are detected from their contents rather than the client-supplied type.
         MultipartFile sneaky = new MockMultipartFile("files", "x.html", "text/html", pngBytes());
 
         serviceService.createService(
@@ -226,8 +232,8 @@ class ServiceServiceTests {
 
         ArgumentCaptor<PutObjectRequest> putCaptor = ArgumentCaptor.forClass(PutObjectRequest.class);
         verify(s3Client).putObject(putCaptor.capture(), any(RequestBody.class));
-        assertEquals("image/jpeg", putCaptor.getValue().contentType());
-        assertTrue(putCaptor.getValue().key().endsWith(".jpg"));
+        assertEquals("image/png", putCaptor.getValue().contentType());
+        assertTrue(putCaptor.getValue().key().endsWith(".png"));
     }
 
     @Test
@@ -243,6 +249,24 @@ class ServiceServiceTests {
 
         assertThrows(InvalidImages.class, () -> serviceService.createService(
                 createRequest(List.of(), typeId, "Fix pipe", BigDecimal.TEN, null, files),
+                () -> user.getEmail()));
+
+        verifyNoInteractions(s3Client);
+        verify(serviceRepository, never()).save(any(Service.class));
+    }
+
+    @Test
+    void createServiceRejectsUploadWhenUserExceedsRateLimit() throws Exception {
+        UUID userId = UUID.randomUUID();
+        UUID typeId = UUID.randomUUID();
+        User user = user("taylor@example.com", userId, "USER");
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(serviceRepository.findByUserId(userId)).thenReturn(List.of());
+        when(typeOfServiceRepository.findById(typeId)).thenReturn(Optional.of(type(typeId)));
+        doThrow(new ImageUploadRateLimitExceeded()).when(imageUploadRateLimiter).checkAndRecord(userId);
+
+        assertThrows(ImageUploadRateLimitExceeded.class, () -> serviceService.createService(
+                createRequest(List.of(), typeId, "Fix pipe", BigDecimal.TEN, null, List.of(png("one.png"))),
                 () -> user.getEmail()));
 
         verifyNoInteractions(s3Client);
@@ -352,6 +376,28 @@ class ServiceServiceTests {
                 () -> assertEquals(List.of(oldUrl), existing.getUrls())
         );
         verifyNoInteractions(s3Client);
+    }
+
+    @Test
+    void updateServiceRejectsMoreThanThreeImagesBeforeRateLimitOrR2() throws IOException {
+        UUID serviceId = UUID.randomUUID();
+        UUID typeId = UUID.randomUUID();
+        User owner = user("owner@example.com", UUID.randomUUID(), "USER");
+        Service existing = new Service(owner, List.of(), type(typeId),
+                "Existing", BigDecimal.TEN, null, new ArrayList<>());
+        when(serviceRepository.findById(serviceId)).thenReturn(Optional.of(existing));
+        when(userRepository.findByEmail(owner.getEmail())).thenReturn(Optional.of(owner));
+        when(typeOfServiceRepository.findById(typeId)).thenReturn(Optional.of(type(typeId)));
+        List<MultipartFile> files = List.of(
+                png("one.png"), png("two.png"), png("three.png"), png("four.png"));
+
+        assertThrows(InvalidImages.class, () -> serviceService.updateService(
+                serviceId,
+                updateRequest(List.of(), typeId, "Existing", BigDecimal.TEN, null, files),
+                () -> owner.getEmail()));
+
+        verifyNoInteractions(imageUploadRateLimiter, s3Client);
+        assertTrue(existing.getUrls().isEmpty());
     }
 
     @Test

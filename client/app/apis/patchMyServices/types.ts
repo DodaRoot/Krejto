@@ -4,6 +4,7 @@ export interface PatchMyServiceData {
   description: string;
   price: number;
   address: string;
+  files?: File[];
 }
 
 export interface PatchMyServiceVariables extends PatchMyServiceData {

@@ -4,7 +4,7 @@ spring.datasource.username=krejto_user
 spring.datasource.password=krejto_password
 
 spring.servlet.multipart.max-file-size=5MB
-spring.servlet.multipart.max-request-size=15MB
+spring.servlet.multipart.max-request-size=16MB
 
 spring.jpa.hibernate.ddl-auto=validate
 spring.jpa.show-sql=true

@@ -286,6 +286,14 @@ function ServiceCard({ service }: ServiceCardProps) {
 
   return (
     <div className="flex flex-col gap-3 rounded-lg bg-background p-4 shadow">
+      {service.imageUrls?.[0] ? (
+        <img
+          src={service.imageUrls[0]}
+          alt={service.description}
+          className="aspect-video w-full rounded-md object-cover"
+          loading="lazy"
+        />
+      ) : null}
       <div className="overflow-hidden">
         <p className="font-bold">
           {service.getTypeOfServiceResponse.serviceName}

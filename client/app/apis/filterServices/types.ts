@@ -16,6 +16,7 @@ export interface FilterService {
     createdAt: string;
   };
   id: string;
+  imageUrls?: string[];
   price: number;
   serviceReviews: unknown[];
 }

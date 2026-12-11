@@ -11,4 +11,5 @@ export interface GetMyServicesResponse {
   description: string;
   price: number;
   address: string;
+  imageUrls: string[];
 }

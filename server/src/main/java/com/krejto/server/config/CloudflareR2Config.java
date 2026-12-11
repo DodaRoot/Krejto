@@ -14,9 +14,9 @@ import java.net.URI;
 @Configuration
 public class CloudflareR2Config {
     @Bean
-    public S3Client s3Client(@Value("${application.cloudflare.r2.access-key}") String accessKey,
-                             @Value("${application.cloudflare.r2.secret-key}") String secretKey,
-                             @Value("${application.cloudflare.r2.endpoint}") String endpoint) {
+    public S3Client s3Client(@Value("${cloudflare.r2.access-key}") String accessKey,
+                             @Value("${cloudflare.r2.secret-key}") String secretKey,
+                             @Value("${cloudflare.r2.endpoint}") String endpoint) {
         return S3Client.builder()
                 .endpointOverride(URI.create(endpoint))
                 .region(Region.of("auto"))

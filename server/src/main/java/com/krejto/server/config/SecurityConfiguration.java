@@ -4,6 +4,7 @@ import com.krejto.server.config.securityFilterChain.JWTAuthenticationFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -40,13 +41,15 @@ public class SecurityConfiguration {
                     return configuration;
                 }))
                 .csrf(csrf -> csrf.disable())
-                .authorizeHttpRequests(auth ->
-                auth.requestMatchers(
-                        "/api/v1/users/register"
-                                , "/api/v1/users/login"
-                                , "/api/v1/locationsAndTypes/*"
-                                , "/api/v1/reviews/getSiteReviews"
-                                , "/api/v1/service").permitAll()
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(
+                                "/api/v1/users/register",
+                                "/api/v1/users/login",
+                                "/api/v1/locationsAndTypes/*",
+                                "/api/v1/reviews/getSiteReviews")
+                        .permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/service")
+                        .permitAll()
                         .anyRequest().authenticated())
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS)

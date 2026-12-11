@@ -49,6 +49,7 @@ export default function MyService() {
   );
   const createServiceMutation = useSaveMyService();
   const updateServiceMutation = patchMyServices();
+  const [photoPreviews, setPhotoPreviews] = useState<(string | undefined)[]>([]);
   const isEditing = Boolean(id);
   const activeMutation = isEditing
     ? updateServiceMutation
@@ -70,11 +71,20 @@ export default function MyService() {
     const locationIds = formData
       .getAll("locations")
       .filter((value): value is string => typeof value === "string");
+    const files = formData
+      .getAll("files")
+      .filter(
+        (value): value is File =>
+          value instanceof File && value.size > 0,
+      )
+      .slice(0, 3);
+    const photoCount = files.length || (id ? service?.imageUrls?.length ?? 0 : 0);
     const values: ServiceFormValues = {
       serviceTypeId: serviceTypeOption?.id,
       price: String(formData.get("price") ?? ""),
       description: String(formData.get("description") ?? ""),
       locationIds,
+      photoCount,
     };
     const nextErrors = validateServiceForm(values, t);
     setErrors(nextErrors);
@@ -89,6 +99,7 @@ export default function MyService() {
       description: values.description.trim(),
       price: Number(values.price),
       address: String(formData.get("serviceAddress") ?? "").trim(),
+      files,
     };
     const mutationOptions = { onSuccess: () => navigate("/profile") };
 
@@ -156,14 +167,43 @@ export default function MyService() {
                   >
                     <Input
                       id={`service-photo-${index}`}
+                      name="files"
                       type="file"
-                      accept="image/*"
+                      accept="image/png,image/jpeg"
                       className="sr-only"
+                      onChange={(event) => {
+                        const file = event.currentTarget.files?.[0];
+                        if (!file) return;
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          setPhotoPreviews((current) => {
+                            const next = [...current];
+                            next[index] = String(reader.result);
+                            return next;
+                          });
+                        };
+                        reader.readAsDataURL(file);
+                        clearError("photos");
+                      }}
                     />
+                    {photoPreviews[index] ? (
+                      <img
+                        src={photoPreviews[index]}
+                        alt={t("Selected photo {{number}}", { number: index + 1 })}
+                        className="absolute inset-0 h-full w-full rounded-md object-cover"
+                      />
+                    ) : !photoPreviews[index] && service?.imageUrls?.[index] ? (
+                      <img
+                        src={service.imageUrls[index]}
+                        alt={t("Existing photo {{number}}", { number: index + 1 })}
+                        className="absolute inset-0 h-full w-full rounded-md object-cover"
+                      />
+                    ) : (
                     <ImagePlus
                       className="size-6 text-muted-foreground"
                       aria-hidden="true"
                     />
+                    )}
                     <span className="text-sm font-medium">
                       {t("Add photo")}
                     </span>
@@ -173,6 +213,7 @@ export default function MyService() {
                   </Label>
                 ))}
               </div>
+              <FieldError>{errors.photos}</FieldError>
             </section>
 
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">

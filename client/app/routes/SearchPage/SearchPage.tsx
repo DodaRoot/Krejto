@@ -358,11 +358,23 @@ export default function SearchPage() {
               >
                 <Card className="h-full overflow-hidden py-0 shadow-sm transition-shadow group-hover/search-result:shadow-md">
                   <div
-                    className="flex aspect-video items-center justify-center bg-muted text-muted-foreground"
-                    role="img"
-                    aria-label={t("Service image coming soon")}
+                    className="flex aspect-video items-center justify-center overflow-hidden bg-muted text-muted-foreground"
                   >
-                    <ImageIcon aria-hidden="true" className="h-8 w-8" />
+                    {service.imageUrls?.[0] ? (
+                      <img
+                        src={service.imageUrls[0]}
+                        alt={service.description}
+                        className="h-full w-full object-cover"
+                        loading="lazy"
+                      />
+                    ) : (
+                      <ImageIcon
+                        aria-hidden="true"
+                        className="h-8 w-8"
+                        role="img"
+                        aria-label={t("No service image")}
+                      />
+                    )}
                   </div>
 
                   <CardContent className="flex h-full flex-col gap-3 p-4">

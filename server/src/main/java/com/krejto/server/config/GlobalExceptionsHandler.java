@@ -49,4 +49,14 @@ public class GlobalExceptionsHandler {
     public @ResponseBody ResponseEntity<String> handleDataIntegrityViolation(DataIntegrityViolationException e) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Invalid data provided");
     }
+
+    @ExceptionHandler(value = InvalidImages.class)
+    public @ResponseBody ResponseEntity<String> handleInvalidImages(InvalidImages e) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+    }
+
+    @ExceptionHandler(value = ImageUploadRateLimitExceeded.class)
+    public @ResponseBody ResponseEntity<String> handleImageUploadRateLimitExceeded(ImageUploadRateLimitExceeded e) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(e.getMessage());
+    }
 }

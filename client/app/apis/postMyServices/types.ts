@@ -4,6 +4,7 @@ export interface SaveMyServiceData {
   description: string;
   price: number;
   address: string;
+  files: File[];
 }
 
 export interface SaveMyServiceVariables extends SaveMyServiceData {

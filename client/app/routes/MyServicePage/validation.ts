@@ -29,5 +29,9 @@ export function validateServiceForm(
     errors.locations = t("Select at least one location.");
   }
 
+  if (values.photoCount !== undefined && values.photoCount === 0) {
+    errors.photos = t("Add at least one photo.");
+  }
+
   return errors;
 }

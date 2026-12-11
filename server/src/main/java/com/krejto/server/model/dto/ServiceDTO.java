@@ -3,6 +3,7 @@ package com.krejto.server.model.dto;
 import com.krejto.server.model.entity.ServiceReview;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -44,7 +45,8 @@ public class ServiceDTO {
             @NotNull(message = "Price is required")
             BigDecimal price,
 
-            @NotNull(message = "Must have at least one image")
+            @NotEmpty(message = "Must have at least one image")
+            @Size(max = 3, message = "Max 3 images")
             List<MultipartFile> files,
 
             String address
@@ -65,6 +67,7 @@ public class ServiceDTO {
             @NotNull(message = "Price is required")
             BigDecimal price,
 
+            @Size(max = 3, message = "Max 3 images")
             List<MultipartFile> files,
 
             String address ) {}

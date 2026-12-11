@@ -2,6 +2,8 @@ package com.krejto.server.model.entity;
 
 import jakarta.persistence.*;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -43,6 +45,8 @@ public class Service {
     @Column(updatable = false)
     private LocalDateTime createdAt;
 
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Column(name = "urls", columnDefinition = "text[]", nullable = false)
     private List<String> urls = new ArrayList<>();
 
     public Service() {}

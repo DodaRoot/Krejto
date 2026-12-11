@@ -11,45 +11,56 @@ import com.krejto.server.repository.ServiceRepository;
 import com.krejto.server.repository.TypeOfServiceRepository;
 import com.krejto.server.repository.UserRepository;
 import jakarta.transaction.Transactional;
-import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.web.multipart.MultipartFile;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.*;
 
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.security.Principal;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.UUID;
 
-@Slf4j
 @org.springframework.stereotype.Service
 public class ServiceService {
+    private static final Logger log = LoggerFactory.getLogger(ServiceService.class);
+    private static final int MAX_IMAGES_PER_SERVICE = 3;
+    private static final long MAX_IMAGE_SIZE_BYTES = 5L * 1024 * 1024;
+    private static final long MAX_IMAGE_PIXELS = 25_000_000L;
+
     private final ServiceRepository serviceRepository;
     private final UserRepository userRepository;
     private final LocationRepository locationRepository;
     private final TypeOfServiceRepository typeOfServiceRepository;
     private final ServiceFilter serviceFilter;
     private final S3Client s3Client;
+    private final ImageUploadRateLimiter imageUploadRateLimiter;
 
-    @Value("${application.cloudflare.r2.bucket-name}")
+    @Value("${cloudflare.r2.bucket-name}")
     private String bucketName;
 
-    @Value("${application.cloudflare.r2.public-url}")
+    @Value("${cloudflare.r2.public-url}")
     private String publicUrl;
 
-    public ServiceService(ServiceRepository serviceRepository, UserRepository userRepository, LocationRepository locationRepository, TypeOfServiceRepository typeOfServiceRepository, ServiceFilter serviceFilter, S3Client s3Client) {
+    public ServiceService(ServiceRepository serviceRepository, UserRepository userRepository, LocationRepository locationRepository, TypeOfServiceRepository typeOfServiceRepository, ServiceFilter serviceFilter, S3Client s3Client, ImageUploadRateLimiter imageUploadRateLimiter) {
         this.serviceRepository = serviceRepository;
         this.userRepository = userRepository;
         this.locationRepository = locationRepository;
         this.typeOfServiceRepository = typeOfServiceRepository;
         this.serviceFilter = serviceFilter;
         this.s3Client = s3Client;
+        this.imageUploadRateLimiter = imageUploadRateLimiter;
     }
 
     public Page<ServiceDTO.GetServiceResponse> getServicesByQuery(ServiceDTO.GetServiceRequest getServiceRequest) {
@@ -89,7 +100,9 @@ public class ServiceService {
         TypeOfService typeOfService = typeOfServiceRepository.findById(createServiceRequest.typeOfServiceId())
                 .orElseThrow(() -> new LocationsOrTypesNonExistent("Type not found"));
 
-        List<String> urls = uploadAll(createServiceRequest.files());
+        List<MultipartFile> files = validateFiles(createServiceRequest.files(), true);
+        imageUploadRateLimiter.checkAndRecord(user.getId());
+        List<String> urls = uploadAll(files);
 
         try {
             Service service = new Service(user, locations, typeOfService, createServiceRequest.description(),
@@ -127,6 +140,8 @@ public class ServiceService {
         List<String> oldUrls = new ArrayList<>(service.getUrls());
 
         if (replaceImages) {
+            files = validateFiles(files, false);
+            imageUploadRateLimiter.checkAndRecord(user.getId());
             List<String> newUrls = uploadAll(files);
             service.setUrls(newUrls);
         }
@@ -174,8 +189,7 @@ public class ServiceService {
     }
 
     private List<String> uploadAll(List<MultipartFile> files) {
-        List<MultipartFile> list = files == null ? List.of() : files;
-        if (list.size() > 3) throw new InvalidImages("Max 3 images");
+        List<MultipartFile> list = validateFiles(files, true);
         List<String> urls = new ArrayList<>();
         try {
             for (MultipartFile f : list) urls.add(uploadFile(f));
@@ -186,21 +200,30 @@ public class ServiceService {
         }
     }
 
+    private List<MultipartFile> validateFiles(List<MultipartFile> files, boolean requireAtLeastOne) {
+        List<MultipartFile> list = files == null ? List.of() : files;
+        if (list.size() > MAX_IMAGES_PER_SERVICE) throw new InvalidImages("Max 3 images");
+        if (requireAtLeastOne && list.isEmpty()) throw new InvalidImages("At least one image is required");
+        return list;
+    }
+
     private void deleteFiles(List<String> urls) {
         for (String url : urls) {
             try { deleteFile(url); } catch (Exception ignored) {
-                System.out.println(ignored.getMessage());
+                log.warn("Failed to delete service image {}", url, ignored);
             }
         }
     }
 
     private String uploadFile(MultipartFile file) throws IOException {
-        if (file.getSize() > 5 * 1024 * 1024) throw new InvalidImages("Max 5MB");
-        if (ImageIO.read(file.getInputStream()) == null) throw new InvalidImages("Not a valid image");
+        if (file.isEmpty()) throw new InvalidImages("Image file is empty");
+        if (file.getSize() > MAX_IMAGE_SIZE_BYTES) throw new InvalidImages("Max 5MB");
 
-        String type = file.getContentType();
-        String ext = "image/png".equals(type) ? ".png" : ".jpg";
-        String contentType = "image/png".equals(type) ? "image/png" : "image/jpeg";
+        byte[] bytes = file.getBytes();
+        String format = validateImage(bytes);
+        boolean png = "png".equals(format);
+        String ext = png ? ".png" : ".jpg";
+        String contentType = png ? "image/png" : "image/jpeg";
         String key = "services/" + UUID.randomUUID() + ext;
 
         s3Client.putObject(PutObjectRequest.builder()
@@ -208,13 +231,44 @@ public class ServiceService {
                         .contentType(contentType)
                         .cacheControl("public, max-age=31536000")
                         .build(),
-                RequestBody.fromBytes(file.getBytes()));
+                RequestBody.fromBytes(bytes));
 
-        return publicUrl + "/" + key;
+        return publicUrlBase() + "/" + key;
     }
 
     private void deleteFile(String url) {
-        String key = url.substring(publicUrl.length() + 1);
+        String prefix = publicUrlBase() + "/";
+        if (!url.startsWith(prefix)) {
+            throw new IllegalArgumentException("Image URL does not belong to the configured public URL");
+        }
+        String key = url.substring(prefix.length());
         s3Client.deleteObject(DeleteObjectRequest.builder().bucket(bucketName).key(key).build());
+    }
+
+    private String publicUrlBase() {
+        return publicUrl.replaceAll("/+$", "");
+    }
+
+    private String validateImage(byte[] bytes) throws IOException {
+        try (ImageInputStream input = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
+            if (input == null) throw new InvalidImages("Not a valid image");
+            Iterator<ImageReader> readers = ImageIO.getImageReaders(input);
+            if (!readers.hasNext()) throw new InvalidImages("Not a valid image");
+
+            ImageReader reader = readers.next();
+            try {
+                reader.setInput(input, true, true);
+                String format = reader.getFormatName().toLowerCase();
+                if (!format.equals("png") && !format.equals("jpeg")) {
+                    throw new InvalidImages("Only PNG and JPEG images are supported");
+                }
+                long pixels = (long) reader.getWidth(0) * reader.getHeight(0);
+                if (pixels > MAX_IMAGE_PIXELS) throw new InvalidImages("Image dimensions are too large");
+                if (reader.read(0) == null) throw new InvalidImages("Not a valid image");
+                return format;
+            } finally {
+                reader.dispose();
+            }
+        }
     }
 }

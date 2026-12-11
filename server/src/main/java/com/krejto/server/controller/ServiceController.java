@@ -6,6 +6,7 @@ import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
 
 import java.security.Principal;
@@ -35,15 +36,15 @@ public class ServiceController {
         return ResponseEntity.status(HttpStatus.OK).body(getServiceResponses);
     }
 
-    @PostMapping
-    public ResponseEntity<ServiceDTO.CreateServiceResponse> createService(@Valid @RequestBody ServiceDTO.CreateServiceRequest createServiceRequest, Principal principal) {
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ServiceDTO.CreateServiceResponse> createService(@Valid @ModelAttribute ServiceDTO.CreateServiceRequest createServiceRequest, Principal principal) {
         ServiceDTO.CreateServiceResponse createServiceResponse = serviceService.createService(createServiceRequest, principal);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(createServiceResponse);
     }
 
-    @PatchMapping("/{id}")
-    public ResponseEntity<ServiceDTO.UpdateServiceResponse> updateService(@Valid @PathVariable UUID id, @Valid @RequestBody ServiceDTO.UpdateServiceRequest updateServiceRequest, Principal principal) {
+    @PatchMapping(path = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ServiceDTO.UpdateServiceResponse> updateService(@Valid @PathVariable UUID id, @Valid @ModelAttribute ServiceDTO.UpdateServiceRequest updateServiceRequest, Principal principal) {
         ServiceDTO.UpdateServiceResponse updateServiceResponse = serviceService.updateService(id, updateServiceRequest, principal);
 
         return ResponseEntity.ok(updateServiceResponse);
