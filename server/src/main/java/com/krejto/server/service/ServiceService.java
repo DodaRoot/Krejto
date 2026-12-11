@@ -101,7 +101,9 @@ public class ServiceService {
                 .orElseThrow(() -> new LocationsOrTypesNonExistent("Type not found"));
 
         List<MultipartFile> files = validateFiles(createServiceRequest.files(), true);
-        imageUploadRateLimiter.checkAndRecord(user.getId());
+        if (!imageUploadRateLimiter.checkAndRecord(user.getId())) {
+            throw new ImageUploadRateLimitExceeded();
+        }
         List<String> urls = uploadAll(files);
 
         try {
@@ -141,7 +143,9 @@ public class ServiceService {
 
         if (replaceImages) {
             files = validateFiles(files, false);
-            imageUploadRateLimiter.checkAndRecord(user.getId());
+            if (!imageUploadRateLimiter.checkAndRecord(user.getId())) {
+                throw new ImageUploadRateLimitExceeded();
+            }
             List<String> newUrls = uploadAll(files);
             service.setUrls(newUrls);
         }

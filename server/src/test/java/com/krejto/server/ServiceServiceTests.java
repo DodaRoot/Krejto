@@ -76,6 +76,7 @@ class ServiceServiceTests {
         // @Value fields are not filled in unit tests, so set them by hand
         ReflectionTestUtils.setField(serviceService, "bucketName", BUCKET);
         ReflectionTestUtils.setField(serviceService, "publicUrl", PUBLIC_URL);
+        lenient().when(imageUploadRateLimiter.checkAndRecord(any())).thenReturn(true);
     }
 
     // ================= create =================
@@ -263,7 +264,7 @@ class ServiceServiceTests {
         when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
         when(serviceRepository.findByUserId(userId)).thenReturn(List.of());
         when(typeOfServiceRepository.findById(typeId)).thenReturn(Optional.of(type(typeId)));
-        doThrow(new ImageUploadRateLimitExceeded()).when(imageUploadRateLimiter).checkAndRecord(userId);
+        when(imageUploadRateLimiter.checkAndRecord(userId)).thenReturn(false);
 
         assertThrows(ImageUploadRateLimitExceeded.class, () -> serviceService.createService(
                 createRequest(List.of(), typeId, "Fix pipe", BigDecimal.TEN, null, List.of(png("one.png"))),
