@@ -1,4 +1,4 @@
-import { useEffect, useState, type SubmitEvent } from "react";
+import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import { ArrowLeft, ImagePlus, MapPin } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
@@ -33,6 +33,7 @@ import type {
   ServiceFormErrors,
   ServiceFormValues,
 } from "./types";
+import { hasSupportedImageSignature } from "./imageValidation";
 import { validateServiceForm } from "./validation";
 
 const PHOTO_SLOTS = [0, 1, 2] as const;
@@ -50,6 +51,8 @@ export default function MyService() {
   const createServiceMutation = useSaveMyService();
   const updateServiceMutation = patchMyServices();
   const [photoPreviews, setPhotoPreviews] = useState<(string | undefined)[]>([]);
+  const [isValidatingPhotos, setIsValidatingPhotos] = useState(false);
+  const submitInProgress = useRef(false);
   const isEditing = Boolean(id);
   const activeMutation = isEditing
     ? updateServiceMutation
@@ -61,58 +64,159 @@ export default function MyService() {
     setErrors({});
   }, [id, service?.getTypeOfServiceResponse?.serviceName]);
 
-  const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submitInProgress.current || activeMutation.isPending) return;
+    submitInProgress.current = true;
+    setIsValidatingPhotos(true);
+    let mutationStarted = false;
 
-    const formData = new FormData(event.currentTarget);
-    const serviceTypeOption = options?.typeOfServiceDTO.find(
-      ({ serviceName }) => serviceName === serviceType,
-    );
-    const locationIds = formData
-      .getAll("locations")
-      .filter((value): value is string => typeof value === "string");
-    const files = formData
-      .getAll("files")
-      .filter(
-        (value): value is File =>
-          value instanceof File && value.size > 0,
-      )
-      .slice(0, 3);
-    const photoCount = files.length || (id ? service?.imageUrls?.length ?? 0 : 0);
-    const values: ServiceFormValues = {
-      serviceTypeId: serviceTypeOption?.id,
-      price: String(formData.get("price") ?? ""),
-      description: String(formData.get("description") ?? ""),
-      locationIds,
-      photoCount,
-    };
-    const nextErrors = validateServiceForm(values, t);
-    setErrors(nextErrors);
+    try {
+      const formData = new FormData(event.currentTarget);
+      const serviceTypeOption = options?.typeOfServiceDTO.find(
+        ({ serviceName }) => serviceName === serviceType,
+      );
+      const locationIds = formData
+        .getAll("locations")
+        .filter((value): value is string => typeof value === "string");
+      const files = formData
+        .getAll("files")
+        .filter(
+          (value): value is File =>
+            value instanceof File && value.size > 0,
+        )
+        .slice(0, 3);
+      const photoCount =
+        files.length || (id ? service?.imageUrls?.length ?? 0 : 0);
+      const values: ServiceFormValues = {
+        serviceTypeId: serviceTypeOption?.id,
+        price: String(formData.get("price") ?? ""),
+        description: String(formData.get("description") ?? ""),
+        locationIds,
+        photoCount,
+      };
+      const nextErrors = validateServiceForm(values, t);
+      setErrors(nextErrors);
 
-    if (!serviceTypeOption || Object.keys(nextErrors).length > 0) {
-      return;
+      if (!serviceTypeOption || Object.keys(nextErrors).length > 0) {
+        return;
+      }
+
+      let supportedFiles: boolean[];
+      try {
+        supportedFiles = await Promise.all(
+          files.map(hasSupportedImageSignature),
+        );
+      } catch {
+        setErrors((currentErrors) => ({
+          ...currentErrors,
+          photos: t(
+            "Could not read this image. Please try selecting it again.",
+          ),
+        }));
+        return;
+      }
+
+      if (supportedFiles.some((supported) => !supported)) {
+        setErrors((currentErrors) => ({
+          ...currentErrors,
+          photos: t(
+            "File contents must be PNG or JPEG. Convert this image and select it again.",
+          ),
+        }));
+        return;
+      }
+
+      const serviceData = {
+        locationsIds: locationIds,
+        typeOfServiceId: serviceTypeOption.id,
+        description: values.description.trim(),
+        price: Number(values.price),
+        address: String(formData.get("serviceAddress") ?? "").trim(),
+        files,
+      };
+      const mutationOptions = {
+        onSuccess: () => navigate("/profile"),
+        onSettled: () => {
+          submitInProgress.current = false;
+        },
+      };
+
+      if (id) {
+        updateServiceMutation.mutate({ id, ...serviceData }, mutationOptions);
+        mutationStarted = true;
+        return;
+      }
+
+      createServiceMutation.mutate(serviceData, mutationOptions);
+      mutationStarted = true;
+    } finally {
+      setIsValidatingPhotos(false);
+      if (!mutationStarted) submitInProgress.current = false;
     }
-
-    const serviceData = {
-      locationsIds: locationIds,
-      typeOfServiceId: serviceTypeOption.id,
-      description: values.description.trim(),
-      price: Number(values.price),
-      address: String(formData.get("serviceAddress") ?? "").trim(),
-      files,
-    };
-    const mutationOptions = { onSuccess: () => navigate("/profile") };
-
-    if (id) {
-      updateServiceMutation.mutate({ id, ...serviceData }, mutationOptions);
-      return;
-    }
-
-    createServiceMutation.mutate(serviceData, mutationOptions);
   };
 
   const clearError = (field: ServiceFormErrorKey) => {
     setErrors((currentErrors) => ({ ...currentErrors, [field]: undefined }));
+  };
+
+  const handlePhotoChange = async (
+    input: HTMLInputElement,
+    index: number,
+  ) => {
+    const file = input.files?.[0];
+    if (!file) return;
+
+    const clearPhoto = () => {
+      input.value = "";
+      setPhotoPreviews((current) => {
+        const next = [...current];
+        next[index] = undefined;
+        return next;
+      });
+    };
+
+    try {
+      const supported = await hasSupportedImageSignature(file);
+      if (input.files?.[0] !== file) return;
+      if (!supported) {
+        clearPhoto();
+        setErrors((currentErrors) => ({
+          ...currentErrors,
+          photos: t(
+            "File contents must be PNG or JPEG. Convert this image and select it again.",
+          ),
+        }));
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (input.files?.[0] !== file) return;
+        setPhotoPreviews((current) => {
+          const next = [...current];
+          next[index] = String(reader.result);
+          return next;
+        });
+      };
+      reader.onerror = () => {
+        if (input.files?.[0] !== file) return;
+        clearPhoto();
+        setErrors((currentErrors) => ({
+          ...currentErrors,
+          photos: t("Could not read this image. Please try selecting it again."),
+        }));
+      };
+      reader.readAsDataURL(file);
+      clearError("photos");
+    } catch {
+      if (input.files?.[0] !== file) return;
+      clearPhoto();
+      setErrors((currentErrors) => ({
+        ...currentErrors,
+        photos: t("Could not read this image. Please try selecting it again."),
+      }));
+    }
   };
 
   if (isLoading) {
@@ -172,18 +276,7 @@ export default function MyService() {
                       accept="image/png,image/jpeg"
                       className="sr-only"
                       onChange={(event) => {
-                        const file = event.currentTarget.files?.[0];
-                        if (!file) return;
-                        const reader = new FileReader();
-                        reader.onload = () => {
-                          setPhotoPreviews((current) => {
-                            const next = [...current];
-                            next[index] = String(reader.result);
-                            return next;
-                          });
-                        };
-                        reader.readAsDataURL(file);
-                        clearError("photos");
+                        void handlePhotoChange(event.currentTarget, index);
                       }}
                     />
                     {photoPreviews[index] ? (
@@ -361,8 +454,11 @@ export default function MyService() {
         ) : null}
 
         <div className="flex flex-col gap-3 border-t pt-5 sm:flex-row sm:justify-start">
-          <Button type="submit" disabled={activeMutation.isPending}>
-            {activeMutation.isPending ? (
+          <Button
+            type="submit"
+            disabled={activeMutation.isPending || isValidatingPhotos}
+          >
+            {activeMutation.isPending || isValidatingPhotos ? (
               <>
                 <Spinner className="size-4" />
                 {t("Loading...")}
