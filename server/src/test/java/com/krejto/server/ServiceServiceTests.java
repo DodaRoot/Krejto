@@ -541,7 +541,7 @@ class ServiceServiceTests {
     }
 
     private static User user(String email, UUID id, String roleName) {
-        User user = new User("Taylor Doe", email, "hash", "555-0100", new Role(roleName));
+        User user = new User("Taylor Doe", email, "hash", new Role(roleName));
         ReflectionTestUtils.setField(user, "id", id);
         return user;
     }

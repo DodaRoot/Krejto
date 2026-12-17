@@ -1,5 +1,3 @@
-import { parsePhoneNumberFromString } from "libphonenumber-js";
-
 import type {
   LoginData,
   LoginErrors,
@@ -33,7 +31,6 @@ export function validateRegisterForm(
   const errors: RegisterErrors = {};
   const fullName = values.fullName.trim();
   const email = values.email.trim();
-  const phoneNumber = values.phoneNumber.trim();
 
   if (fullName.length < 2) {
     errors.fullName = t("Full name must be at least 2 characters long.");
@@ -55,10 +52,10 @@ export function validateRegisterForm(
     errors.password = t("Password must include at least one number.");
   }
 
-  if (!phoneNumber) {
-    errors.phoneNumber = t("Phone number is required.");
-  } else if (!parsePhoneNumberFromString(phoneNumber)?.isValid()) {
-    errors.phoneNumber = t("Enter a valid phone number.");
+  if (!values.confirmPassword) {
+    errors.confirmPassword = t("Please confirm your password.");
+  } else if (values.confirmPassword !== values.password) {
+    errors.confirmPassword = t("Passwords do not match.");
   }
 
   return errors;

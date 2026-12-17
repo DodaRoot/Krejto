@@ -40,7 +40,7 @@ class SiteReviewsServiceTests {
 
     @Test
     void postSiteReviewSavesReviewForAuthenticatedUser() {
-        User user = new User("Taylor Doe", "taylor@example.com", "hash", "555-0100", new Role("USER"));
+        User user = new User("Taylor Doe", "taylor@example.com", "hash", new Role("USER"));
         when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
         when(reviewsRepository.findByUser(user)).thenReturn(Optional.empty());
         ReviewsDTO.PostSiteReview request = new ReviewsDTO.PostSiteReview("Great experience", 5);
@@ -71,7 +71,7 @@ class SiteReviewsServiceTests {
 
     @Test
     void postSiteReviewRejectsSecondReviewFromSameUser() {
-        User user = new User("Taylor Doe", "taylor@example.com", "hash", "555-0100", new Role("USER"));
+        User user = new User("Taylor Doe", "taylor@example.com", "hash", new Role("USER"));
         when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
         when(reviewsRepository.findByUser(user)).thenReturn(Optional.of(new SiteReview(user, 4, "Existing")));
 

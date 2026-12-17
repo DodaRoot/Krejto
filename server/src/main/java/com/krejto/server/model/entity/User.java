@@ -24,7 +24,7 @@ public class User {
     @Column(nullable = false)
     private String password;
 
-    @Column(nullable = false, unique = true)
+    @Column(unique = true)
     private String phoneNumber;
 
     @CreationTimestamp
@@ -43,11 +43,10 @@ public class User {
 
     public User() {}
 
-    public User(String fullName, String email, String password, String phoneNumber, Role role) {
+    public User(String fullName, String email, String password, Role role) {
         this.fullName = fullName;
         this.email = email;
         this.password = password;
-        this.phoneNumber = phoneNumber;
         this.role = role;
     }
 

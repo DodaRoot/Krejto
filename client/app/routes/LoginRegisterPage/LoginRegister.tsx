@@ -1,7 +1,6 @@
-import { LockKeyhole, Mail, Phone, UserRound } from "lucide-react";
+import { LockKeyhole, Mail, UserRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
-import { AsYouType } from "libphonenumber-js";
 import { useState, type SubmitEvent } from "react";
 
 import { Button } from "../../components/ui/button";
@@ -77,7 +76,7 @@ export default function Login() {
     fullName: "",
     email: "",
     password: "",
-    phoneNumber: "",
+    confirmPassword: "",
   });
   const [registerErrors, setRegisterErrors] = useState<RegisterErrors>({});
 
@@ -99,6 +98,9 @@ export default function Login() {
     setRegisterErrors((previous) => ({
       ...previous,
       [field]: nextErrors[field],
+      ...(field === "password" && {
+        confirmPassword: nextErrors.confirmPassword,
+      }),
     }));
   };
 
@@ -132,9 +134,13 @@ export default function Login() {
       return;
     }
 
-    registerMutation.mutate(registerData, {
-      onSuccess: () => setTab("login"),
-    });
+    const { fullName, email, password } = registerData;
+    registerMutation.mutate(
+      { fullName, email, password },
+      {
+        onSuccess: () => setTab("login"),
+      },
+    );
   };
 
   return (
@@ -280,21 +286,17 @@ export default function Login() {
                 icon={LockKeyhole}
               />
               <AuthField
-                id="phoneNumber"
-                label={t("Phone number")}
-                type="tel"
-                autoComplete="tel"
-                placeholder={t("Phone number placeholder")}
-                value={registerData.phoneNumber}
-                error={registerErrors.phoneNumber}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  updateRegisterField(
-                    "phoneNumber",
-                    value ? new AsYouType().input(value) : "",
-                  );
-                }}
-                icon={Phone}
+                id="confirmPassword"
+                label={t("Confirm password")}
+                type="password"
+                autoComplete="new-password"
+                placeholder={t("Confirm your password")}
+                value={registerData.confirmPassword}
+                error={registerErrors.confirmPassword}
+                onChange={(event) =>
+                  updateRegisterField("confirmPassword", event.target.value)
+                }
+                icon={LockKeyhole}
               />
               <Button
                 type="submit"

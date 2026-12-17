@@ -5,6 +5,7 @@ import { AsYouType, parsePhoneNumberFromString } from "libphonenumber-js";
 import { Link, useNavigate } from "react-router";
 
 import deleteMyServices from "~/apis/deleteMyServices";
+import useUpdateProfile from "~/apis/updateProfile";
 import profile from "../../assets/images/Profile.svg";
 import { Button } from "../../components/ui/button";
 import { Avatar, AvatarImage } from "../../components/ui/avatar";
@@ -25,6 +26,7 @@ import type {
 import { Spinner } from "~/components/ui/spinner";
 import { useGetMyServicesQuery } from "~/hooks/queries/useGetMyServicesQuery";
 import { useProfileDataQuery } from "~/hooks/queries/useProfileDataQuery";
+import type { ProfileDataResponse } from "~/apis/profileData/types";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -43,15 +45,13 @@ export function validateProfileForm(
   const errors: ProfileFormErrors = {};
   const name = values.name.trim();
   const email = values.email.trim();
-  const number = values.number.trim();
+  const number = values.number?.trim() ?? "";
 
   if (!name || name.length < 2) {
     errors.name = t("Full name must be at least 2 characters long.");
   }
 
-  if (!number) {
-    errors.number = t("Phone number is required.");
-  } else if (!parsePhoneNumberFromString(number)?.isValid()) {
+  if (number && !parsePhoneNumberFromString(number)?.isValid()) {
     errors.number = t("Enter a valid phone number.");
   }
 
@@ -80,17 +80,9 @@ function ProfileHeader({ activeDate }: ProfileHeaderProps) {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-4 rounded-lg bg-background shadow">
       <div className="relative">
-        <label htmlFor="profile-image-upload" className="cursor-pointer">
-          <Avatar className="h-28 w-28 bg-gray-100 hover:opacity-50">
-            <AvatarImage src={profile} className="p-3" />
-          </Avatar>
-          <input
-            id="profile-image-upload"
-            type="file"
-            accept="image/*"
-            className="hidden"
-          />
-        </label>
+        <Avatar className="h-28 w-28 bg-gray-100">
+          <AvatarImage src={profile} className="p-3" />
+        </Avatar>
       </div>
 
       <p className="mb-3 text-center text-xs text-muted-foreground">
@@ -102,9 +94,11 @@ function ProfileHeader({ activeDate }: ProfileHeaderProps) {
 
 function ProfileForm({ fullName, number, email }: ProfileFormProps) {
   const [t] = useTranslation();
+  const queryClient = useQueryClient();
+  const updateProfileMutation = useUpdateProfile();
   const [formData, setFormData] = useState<ProfileFormValues>({
     name: fullName,
-    number: number,
+    number: number ?? "",
     email: email,
     password: "",
   });
@@ -112,7 +106,7 @@ function ProfileForm({ fullName, number, email }: ProfileFormProps) {
 
   const hasChanges =
     formData.name !== fullName ||
-    formData.number !== number ||
+    formData.number !== (number ?? "") ||
     formData.email !== email ||
     formData.password !== "";
 
@@ -123,6 +117,7 @@ function ProfileForm({ fullName, number, email }: ProfileFormProps) {
     const nextFormData = { ...formData, [field]: value };
     const currentError = validateProfileForm(nextFormData, t)[field];
 
+    updateProfileMutation.reset();
     setFormData(nextFormData);
     setErrors((previous) => ({ ...previous, [field]: currentError }));
   };
@@ -136,6 +131,38 @@ function ProfileForm({ fullName, number, email }: ProfileFormProps) {
     if (Object.keys(nextErrors).length > 0) {
       return;
     }
+
+    updateProfileMutation.mutate(
+      {
+        fullName: formData.name.trim(),
+        email: formData.email.trim(),
+        phoneNumber: formData.number?.trim() || null,
+        ...(formData.password ? { password: formData.password } : {}),
+      },
+      {
+        onSuccess: (updatedProfile) => {
+          setFormData({
+            name: updatedProfile.fullName,
+            number: updatedProfile.phoneNumber ?? "",
+            email: updatedProfile.email,
+            password: "",
+          });
+          setErrors({});
+          queryClient.setQueryData<ProfileDataResponse>(
+            ["profileData"],
+            (currentProfile) =>
+              currentProfile
+                ? {
+                    ...currentProfile,
+                    fullName: updatedProfile.fullName,
+                    email: updatedProfile.email,
+                    phoneNumber: updatedProfile.phoneNumber,
+                  }
+                : currentProfile,
+          );
+        },
+      },
+    );
   };
 
   return (
@@ -147,7 +174,11 @@ function ProfileForm({ fullName, number, email }: ProfileFormProps) {
       <div className="mb-4 flex items-center justify-between">
         <h3 className="text-md font-medium md:text-lg">{t("Profile")}</h3>
         {hasChanges ? (
-          <Button type="submit" size="sm" disabled={!isFormValid}>
+          <Button
+            type="submit"
+            size="sm"
+            disabled={!isFormValid || updateProfileMutation.isPending}
+          >
             {t("Save changes")}
           </Button>
         ) : null}
@@ -184,7 +215,7 @@ function ProfileForm({ fullName, number, email }: ProfileFormProps) {
                 type="tel"
                 inputMode="tel"
                 autoComplete="tel"
-                value={formData.number}
+                value={formData.number ?? ""}
                 onChange={(event) => {
                   const nextValue = event.target.value;
 
@@ -246,6 +277,16 @@ function ProfileForm({ fullName, number, email }: ProfileFormProps) {
           </div>
         </FieldGroup>
       </FieldSet>
+      {updateProfileMutation.isError ? (
+        <p className="mt-3 text-sm text-destructive" role="alert">
+          {t("Unable to update profile. Please try again.")}
+        </p>
+      ) : null}
+      {updateProfileMutation.isSuccess ? (
+        <p className="mt-3 text-sm text-green-600" role="status">
+          {t("Profile updated successfully.")}
+        </p>
+      ) : null}
     </form>
   );
 }
@@ -286,14 +327,6 @@ function ServiceCard({ service }: ServiceCardProps) {
 
   return (
     <div className="flex flex-col gap-3 rounded-lg bg-background p-4 shadow">
-      {service.imageUrls?.[0] ? (
-        <img
-          src={service.imageUrls[0]}
-          alt={service.description}
-          className="aspect-video w-full rounded-md object-cover"
-          loading="lazy"
-        />
-      ) : null}
       <div className="overflow-hidden">
         <p className="font-bold">
           {service.getTypeOfServiceResponse.serviceName}

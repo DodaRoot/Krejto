@@ -10,7 +10,7 @@ export type RegisterData = {
   fullName: string;
   email: string;
   password: string;
-  phoneNumber: string;
+  confirmPassword: string;
 };
 
 export type LoginErrors = Partial<Record<keyof LoginData, string>>;

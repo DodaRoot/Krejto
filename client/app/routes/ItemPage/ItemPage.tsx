@@ -1,4 +1,13 @@
-import { ArrowLeft, Mail, MapPin, Phone, UserRound } from "lucide-react";
+import {
+  ArrowLeft,
+  Mail,
+  MapPin,
+  MessageCircle,
+  Phone,
+  Star,
+  UserRound,
+} from "lucide-react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router";
 
@@ -22,6 +31,7 @@ import {
 } from "~/components/ui/carousel";
 import { Separator } from "~/components/ui/separator";
 import { Skeleton } from "~/components/ui/skeleton";
+import { Textarea } from "~/components/ui/textarea";
 import type { Route } from "./+types/ItemPage";
 import type { ItemPageLocationState } from "./types";
 
@@ -66,6 +76,25 @@ export function isFilterService(value: unknown): value is FilterService {
   );
 }
 
+interface ServiceReview {
+  rating: number;
+  review: string;
+  user?: unknown;
+  createdAt?: string;
+}
+
+function isServiceReview(value: unknown): value is ServiceReview {
+  return (
+    isRecord(value) &&
+    typeof value.rating === "number" &&
+    Number.isInteger(value.rating) &&
+    value.rating >= 1 &&
+    value.rating <= 5 &&
+    typeof value.review === "string" &&
+    (value.createdAt === undefined || typeof value.createdAt === "string")
+  );
+}
+
 const euroFormatter = new Intl.NumberFormat(undefined, {
   style: "currency",
   currency: "EUR",
@@ -78,8 +107,13 @@ export async function loader({ params }: Route.LoaderArgs) {
 export default function ItemPage({ loaderData }: Route.ComponentProps) {
   const location = useLocation();
   const { t } = useTranslation();
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
   const state = location.state as ItemPageLocationState;
   const service = isFilterService(state?.service) ? state.service : null;
+
+  useEffect(() => {
+    setIsLoggedIn(Boolean(localStorage.getItem("token")));
+  }, []);
 
   if (!service || service.id !== loaderData) {
     return (
@@ -106,6 +140,7 @@ export default function ItemPage({ loaderData }: Route.ComponentProps) {
   const memberSince = Number.isNaN(memberSinceDate.getTime())
     ? null
     : memberSinceDate.toLocaleDateString();
+  const reviews = service.serviceReviews.filter(isServiceReview);
 
   return (
     <main className="mx-auto w-full max-w-6xl space-y-6 py-6">
@@ -245,15 +280,128 @@ export default function ItemPage({ loaderData }: Route.ComponentProps) {
                     {t("Member since")}: {memberSince}
                   </p>
                 )}
+                <Button className="w-full" disabled>
+                  <MessageCircle aria-hidden="true" />
+                  {t("Message provider")}
+                </Button>
               </div>
-              <Separator />
-              <Badge variant="outline">
-                {t("Service reviews")} ({service.serviceReviews.length})
-              </Badge>
             </CardContent>
           </Card>
         </aside>
       </div>
+
+      <section
+        aria-labelledby="service-reviews-heading"
+        className="space-y-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="service-reviews-heading" className="text-xl font-semibold">
+            {t("Reviews")}
+          </h2>
+          <Badge variant="outline">
+            {t("Service reviews")} ({reviews.length})
+          </Badge>
+        </div>
+
+        {isLoggedIn ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("Leave a review")}</CardTitle>
+              <CardDescription>
+                {t("Service reviews coming soon.")}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div
+                className="flex gap-1 text-amber-500"
+                role="img"
+                aria-label={t("Star rating")}
+              >
+                {Array.from({ length: 5 }, (_, index) => (
+                  <Star key={index} aria-hidden="true" className="size-5" />
+                ))}
+              </div>
+              <Textarea
+                aria-label={t("Write your review")}
+                disabled
+                rows={3}
+                placeholder={t("Share your thoughts about this service...")}
+              />
+              <Button className="w-full sm:w-auto" disabled>
+                {t("Submit review")}
+              </Button>
+            </CardContent>
+          </Card>
+        ) : (
+          <Card>
+            <CardContent className="flex flex-col items-start justify-between gap-3 pt-6 sm:flex-row sm:items-center">
+              <p className="text-sm text-muted-foreground">
+                {t("Sign in to leave a review.")}
+              </p>
+              <Button asChild variant="outline" className="w-full sm:w-auto">
+                <Link to="/loginOrRegister">{t("Login")}</Link>
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+
+        {reviews.length > 0 ? (
+          <div className="grid gap-4 md:grid-cols-2">
+            {reviews.map((review, index) => {
+              const reviewer =
+                isRecord(review.user) &&
+                typeof review.user.fullName === "string"
+                  ? review.user.fullName
+                  : t("Customer");
+              const createdAt = review.createdAt
+                ? new Date(review.createdAt)
+                : null;
+
+              return (
+                <Card key={index}>
+                  <CardContent className="space-y-3 pt-6">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="font-medium">{reviewer}</p>
+                      {createdAt && !Number.isNaN(createdAt.getTime()) ? (
+                        <time
+                          className="text-sm text-muted-foreground"
+                          dateTime={review.createdAt}
+                        >
+                          {createdAt.toLocaleDateString()}
+                        </time>
+                      ) : null}
+                    </div>
+                    <div
+                      className="flex gap-1 text-amber-500"
+                      role="img"
+                      aria-label={t("Rated {{rating}} out of 5", {
+                        rating: review.rating,
+                      })}
+                    >
+                      {Array.from({ length: 5 }, (_, index) => (
+                        <Star
+                          key={index}
+                          aria-hidden="true"
+                          className={`size-4 ${
+                            index < review.rating ? "fill-current" : ""
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
+                      {review.review}
+                    </p>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
+            {t("No reviews yet")}
+          </p>
+        )}
+      </section>
     </main>
   );
 }

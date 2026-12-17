@@ -356,28 +356,26 @@ export default function SearchPage() {
                 state={{ service }}
                 className="group/search-result rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
-                <Card className="h-full overflow-hidden py-0 shadow-sm transition-shadow group-hover/search-result:shadow-md">
-                  <div
-                    className="flex aspect-video items-center justify-center overflow-hidden bg-muted text-muted-foreground"
-                  >
-                    {service.imageUrls?.[0] ? (
-                      <img
-                        src={service.imageUrls[0]}
-                        alt={service.description}
-                        className="h-full w-full object-cover"
-                        loading="lazy"
-                      />
-                    ) : (
+                <Card className="h-full gap-0 overflow-hidden py-0 shadow-sm transition-shadow group-hover/search-result:shadow-md">
+                  {service.imageUrls?.[0] ? (
+                    <img
+                      src={service.imageUrls[0]}
+                      alt={service.description}
+                      className="block max-h-64 w-full bg-muted object-contain"
+                      loading="lazy"
+                    />
+                  ) : (
+                    <div className="flex aspect-video items-center justify-center bg-muted text-muted-foreground">
                       <ImageIcon
                         aria-hidden="true"
                         className="h-8 w-8"
                         role="img"
                         aria-label={t("No service image")}
                       />
-                    )}
-                  </div>
+                    </div>
+                  )}
 
-                  <CardContent className="flex h-full flex-col gap-3 p-4">
+                  <CardContent className="flex flex-1 flex-col gap-3 p-4">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0 space-y-1">
                         <Badge variant="secondary">
@@ -431,7 +429,7 @@ export default function SearchPage() {
                 <span className="sr-only">{t("Loading...")}</span>
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                   {Array.from({ length: 4 }, (_, index) => (
-                    <Card key={index} className="overflow-hidden py-0">
+                    <Card key={index} className="gap-0 overflow-hidden py-0">
                       <Skeleton className="aspect-video w-full rounded-none" />
                       <CardContent className="space-y-3 p-4">
                         <Skeleton className="h-4 w-1/4" />

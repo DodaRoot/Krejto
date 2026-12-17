@@ -76,7 +76,7 @@ public class UserService {
 
         String encodedPassword = passwordEncoder.encode(createUserRequest.password());
 
-        User user = new User(createUserRequest.fullName(), createUserRequest.email(), encodedPassword, createUserRequest.phoneNumber(), roleRepository.findByRole("USER").orElseThrow(() -> new RoleNotFound("Role not found")));
+        User user = new User(createUserRequest.fullName(), createUserRequest.email(), encodedPassword, roleRepository.findByRole("USER").orElseThrow(() -> new RoleNotFound("Role not found")));
 
         userRepository.save(user);
 

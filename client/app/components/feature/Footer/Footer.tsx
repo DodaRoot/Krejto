@@ -62,57 +62,56 @@ export default function Footer() {
   const year = new Date().getFullYear();
 
   return (
-    <footer className="bg-background shadow-inner mt-8">
-      <div className="mx-auto max-w-5xl py-10">
-        <div className="grid gap-12 lg:grid-cols-5">
-          <div className="lg:col-span-2">
-            <Link to="/" className="text-2xl font-bold tracking-tight">
-              {t("Title")}
-            </Link>
+    <footer className="mt-8 w-full bg-background shadow-inner">
+      <div className="mx-auto grid w-full max-w-5xl grid-cols-2 gap-x-6 gap-y-8 px-4 py-8 sm:px-6 sm:py-10 md:grid-cols-4 lg:grid-cols-5">
+        <div className="col-span-2 min-w-0 md:col-span-1 lg:col-span-2">
+          <Link to="/" className="text-2xl font-bold tracking-tight">
+            {t("Title")}
+          </Link>
 
-            <p
-              className="
+          <p
+            className="
                 mt-4 max-w-xs text-sm text-muted-foreground
                 md:max-w-sm
               "
-            >
-              {t("Header Description")}
-            </p>
+          >
+            {t("Header Description")}
+          </p>
 
-            <div className="mt-6 flex items-center gap-4">
-              {socialLinks.map(({ href, icon: Icon, label }) => (
-                <a
-                  key={label}
-                  href={href}
-                  target={href.startsWith("http") ? "_blank" : undefined}
-                  rel={
-                    href.startsWith("http") ? "noopener noreferrer" : undefined
-                  }
-                  aria-label={label}
-                  className="
+          <div className="mt-6 flex items-center gap-4">
+            {socialLinks.map(({ href, icon: Icon, label }) => (
+              <a
+                key={label}
+                href={href}
+                target={href.startsWith("http") ? "_blank" : undefined}
+                rel={
+                  href.startsWith("http") ? "noopener noreferrer" : undefined
+                }
+                aria-label={label}
+                className="
                     rounded-lg border p-1
                     transition-colors hover:bg-muted
                   "
-                >
-                  <Icon className="h-5 w-5" />
-                </a>
-              ))}
-            </div>
-
-            <p className="mt-5 text-xs">
-              © {year} Krejto. All rights reserved.
-            </p>
+              >
+                <Icon className="h-5 w-5" />
+              </a>
+            ))}
           </div>
-          {footerSections.map((section) => (
-            <div key={section.title}>
-              <h3 className="mb-4 text-sm font-semibold">{section.title}</h3>
 
-              <ul className="space-y-3 text-sm text-muted-foreground">
-                {section.links.map((link) => (
-                  <li key={link.to}>
-                    <Link
-                      to={link.to}
-                      className={`
+          <p className="mt-5 text-xs">
+            © {year} Krejto. All rights reserved.
+          </p>
+        </div>
+        {footerSections.map((section) => (
+          <div key={section.title} className="min-w-0">
+            <h3 className="mb-4 text-sm font-semibold">{section.title}</h3>
+
+            <ul className="space-y-3 text-sm text-muted-foreground">
+              {section.links.map((link) => (
+                <li key={link.to}>
+                  <Link
+                    to={link.to}
+                    className={`
                         hover:text-foreground
                         ${
                           link.externalIndicator
@@ -120,19 +119,18 @@ export default function Footer() {
                             : ""
                         }
                       `}
-                    >
-                      {link.label}
+                  >
+                    {link.label}
 
-                      {link.externalIndicator && (
-                        <ArrowUpRight className="h-3 w-3" />
-                      )}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
+                    {link.externalIndicator && (
+                      <ArrowUpRight className="h-3 w-3" />
+                    )}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </div>
     </footer>
   );

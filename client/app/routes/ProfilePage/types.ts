@@ -6,7 +6,7 @@ export interface ProfileHeaderProps {
 
 export interface ProfileFormProps {
   fullName: string;
-  number: string;
+  number?: string | null;
   email: string;
 }
 
@@ -16,7 +16,7 @@ export interface ServiceCardProps {
 
 export interface ProfileFormValues {
   name: string;
-  number: string;
+  number?: string | null;
   email: string;
   password: string;
 }

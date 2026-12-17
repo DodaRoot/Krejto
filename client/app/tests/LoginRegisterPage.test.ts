@@ -24,7 +24,7 @@ describe("Login and registration validation", () => {
           fullName: "John Doe",
           email: "john@example.com",
           password: "secure123",
-          phoneNumber: "+38344123456",
+          confirmPassword: "secure123",
         },
         translate,
       ),
@@ -38,7 +38,7 @@ describe("Login and registration validation", () => {
           fullName: "J",
           email: "not-an-email",
           password: "short",
-          phoneNumber: "123",
+          confirmPassword: "different",
         },
         translate,
       ),
@@ -46,7 +46,21 @@ describe("Login and registration validation", () => {
       fullName: "Full name must be at least 2 characters long.",
       email: "Enter a valid email address.",
       password: "Password must be at least 8 characters long.",
-      phoneNumber: "Enter a valid phone number.",
+      confirmPassword: "Passwords do not match.",
     });
+  });
+
+  it("requires a confirmation password", () => {
+    expect(
+      validateRegisterForm(
+        {
+          fullName: "John Doe",
+          email: "john@example.com",
+          password: "secure123",
+          confirmPassword: "",
+        },
+        translate,
+      ),
+    ).toEqual({ confirmPassword: "Please confirm your password." });
   });
 });

@@ -1,6 +1,6 @@
 export interface ProfileDataResponse {
   fullName: string;
   email: string;
-  phoneNumber: string;
+  phoneNumber?: string | null;
   createdAt: string;
 }

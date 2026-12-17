@@ -17,6 +17,7 @@ import {
   CardTitle,
   CardDescription,
 } from "../../components/ui/card";
+import { Button } from "../../components/ui/button";
 
 import {
   Carousel,
@@ -106,7 +107,7 @@ function ReviewCard({ name, comment, stars }: ReviewCardProps) {
     .toUpperCase();
 
   return (
-    <Card className="m-2 w-full max-w-sm select-none">
+    <Card className="h-full w-full select-none">
       <CardContent className="flex flex-col p-3">
         {/* Stars */}
         <div className="mb-5 flex gap-1 items-center justify-center">
@@ -251,7 +252,7 @@ export default function Landing() {
           </CardContent>
         </Card>
       </section>
-      <section className="review section w-full">
+      <section className="flex w-full min-w-0 flex-col items-center gap-4">
         <Carousel
           plugins={[
             Autoplay({
@@ -262,9 +263,9 @@ export default function Landing() {
             align: "center",
             loop: true,
           }}
-          className="max-w-xs sm:max-w-md lg:max-w-5xl overflow-clip rounded-xl"
+          className="mx-auto w-full max-w-xs rounded-xl sm:max-w-md lg:max-w-5xl"
         >
-          <CarouselContent className="flex gap-2">
+          <CarouselContent>
             {siteReviewsData?.map((review) => (
               <CarouselItem
                 key={review.reviewId}
@@ -279,19 +280,19 @@ export default function Landing() {
             ))}
           </CarouselContent>
 
-          <CarouselPrevious />
-          <CarouselNext />
+          <CarouselPrevious className="left-1" />
+          <CarouselNext className="right-1" />
         </Carousel>
-        {isLoggedIn ? (
-          <div className="flex justify-start">
+        <div className="w-full mt-1">
+          {isLoggedIn ? (
             <Link
-              className="items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
+              className="w-full max-w-xs sm:w-auto items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
               to={"/review"}
             >
-              {t("Leave a review")}
+              <Link to="/review">{t("Leave a review")}</Link>
             </Link>
-          </div>
-        ) : null}
+          ) : null}
+        </div>
       </section>
     </div>
   );

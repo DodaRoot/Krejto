@@ -56,8 +56,8 @@ export default function Index({ loaderData }: Route.ComponentProps) {
       {!hideNavbarRoutes.includes(location.pathname) && (
         <Navbar theme={theme} lang={lang} />
       )}
-      <div className="w-full justify-center items-center flex py-2 px-5">
-        <div className="w-5xl flex justify-center items-center md:justify-between">
+      <div className="flex w-full justify-center px-4 py-2 sm:px-5">
+        <div className="flex w-full max-w-5xl min-w-0 items-center justify-center md:justify-between">
           <Outlet />
         </div>
       </div>

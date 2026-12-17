@@ -55,7 +55,7 @@ class UserServiceTests {
     @Test
     void createUserEncodesPasswordAndSavesUser() {
         UserDTO.CreateUserRequest request =
-                new UserDTO.CreateUserRequest("Taylor Doe", "taylor@example.com", "plain", "555-0100");
+                new UserDTO.CreateUserRequest("Taylor Doe", "taylor@example.com", "plain");
         when(userRepository.findByEmail(request.email())).thenReturn(Optional.empty());
         when(passwordEncoder.encode(request.password())).thenReturn("encoded");
         when(roleRepository.findByRole("USER")).thenReturn(Optional.of(userRole));
@@ -69,7 +69,7 @@ class UserServiceTests {
                 () -> assertEquals("Taylor Doe", savedUser.getFullName()),
                 () -> assertEquals("taylor@example.com", savedUser.getEmail()),
                 () -> assertEquals("encoded", savedUser.getPassword()),
-                () -> assertEquals("555-0100", savedUser.getPhoneNumber()),
+                () -> assertNull(savedUser.getPhoneNumber()),
                 () -> assertEquals("USER", savedUser.getRole()),
                 () -> assertEquals("Taylor Doe", response.fullName()),
                 () -> assertEquals("taylor@example.com", response.email())
@@ -79,7 +79,7 @@ class UserServiceTests {
     @Test
     void createUserRejectsDuplicateEmailBeforeEncodingOrSaving() {
         UserDTO.CreateUserRequest request =
-                new UserDTO.CreateUserRequest("Taylor Doe", "taylor@example.com", "plain", "555-0100");
+                new UserDTO.CreateUserRequest("Taylor Doe", "taylor@example.com", "plain");
         when(userRepository.findByEmail(request.email())).thenReturn(Optional.of(new User()));
 
         assertThrows(UserEmailAlreadyExists.class, () -> userService.createUser(request));
@@ -91,7 +91,7 @@ class UserServiceTests {
     @Test
     void createUserFailsWhenUserRoleDoesNotExist() {
         UserDTO.CreateUserRequest request =
-                new UserDTO.CreateUserRequest("Taylor Doe", "taylor@example.com", "plain", "555-0100");
+                new UserDTO.CreateUserRequest("Taylor Doe", "taylor@example.com", "plain");
         when(userRepository.findByEmail(request.email())).thenReturn(Optional.empty());
         when(passwordEncoder.encode(request.password())).thenReturn("encoded");
         when(roleRepository.findByRole("USER")).thenReturn(Optional.empty());
@@ -103,7 +103,7 @@ class UserServiceTests {
 
     @Test
     void getAllUsersMapsUsersToResponses() {
-        User user = new User("Taylor Doe", "taylor@example.com", "hash", "555-0100", userRole);
+        User user = new User("Taylor Doe", "taylor@example.com", "hash", userRole);
         when(userRepository.findAll()).thenReturn(List.of(user));
 
         List<UserDTO.GetUserResponse> responses = userService.getAllUsers();
@@ -124,7 +124,8 @@ class UserServiceTests {
     @Test
     void updateUserChangesProfileAndOnlyEncodesNonEmptyPassword() {
         UUID id = UUID.randomUUID();
-        User user = new User("Old Name", "old@example.com", "old-hash", "555-0100", userRole);
+        User user = new User("Old Name", "old@example.com", "old-hash", userRole);
+        user.setPhoneNumber("555-0100");
         when(userRepository.findById(id)).thenReturn(Optional.of(user));
         when(passwordEncoder.encode("new-password")).thenReturn("new-hash");
         UserDTO.UpdateUserRequest request =
@@ -145,7 +146,7 @@ class UserServiceTests {
     @Test
     void updateUserPreservesPasswordWhenPasswordIsEmpty() {
         UUID id = UUID.randomUUID();
-        User user = new User("Old Name", "old@example.com", "old-hash", "555-0100", userRole);
+        User user = new User("Old Name", "old@example.com", "old-hash", userRole);
         when(userRepository.findById(id)).thenReturn(Optional.of(user));
         UserDTO.UpdateUserRequest request =
                 new UserDTO.UpdateUserRequest("New Name", "new@example.com", "555-0101", "");

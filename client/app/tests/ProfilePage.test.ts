@@ -19,6 +19,31 @@ describe("Profile form validation", () => {
     ).toEqual({});
   });
 
+  it("accepts profile details when the phone number is missing or empty", () => {
+    expect(
+      validateProfileForm(
+        {
+          name: "John Doe",
+          email: "john@example.com",
+          password: "",
+        },
+        translate,
+      ),
+    ).toEqual({});
+
+    expect(
+      validateProfileForm(
+        {
+          name: "John Doe",
+          number: "",
+          email: "john@example.com",
+          password: "",
+        },
+        translate,
+      ),
+    ).toEqual({});
+  });
+
   it("reports invalid profile details and passwords", () => {
     expect(
       validateProfileForm(

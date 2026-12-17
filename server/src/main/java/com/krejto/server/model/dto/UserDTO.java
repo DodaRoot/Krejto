@@ -27,10 +27,7 @@ public class UserDTO {
             String email,
 
             @NotEmpty(message = "Password should not be empty")
-            String password,
-
-            @NotEmpty(message = "Phone Number should not be empty")
-            String phoneNumber) {}
+            String password) {}
 
     public record CreateUserResponse (UUID id, String fullName, String email, String phoneNumber, LocalDateTime createdAt) {}
 
@@ -41,7 +38,6 @@ public class UserDTO {
             @NotEmpty(message = "Email should not be empty")
             String email,
 
-            @NotEmpty(message = "Phone Number should not be empty")
             String phoneNumber,
 
             String password
