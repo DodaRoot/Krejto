@@ -1,7 +1,7 @@
 import { LockKeyhole, Mail, UserRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
-import { useState, type SubmitEvent } from "react";
+import { useEffect, useState, type SubmitEvent } from "react";
 
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
@@ -22,6 +22,17 @@ import { validateLoginForm, validateRegisterForm } from "./validation";
 
 import postLogin from "~/apis/login";
 import postRegister from "~/apis/register";
+
+type AuthStage = "auth" | "register-code" | "forgot-email" | "forgot-code";
+
+const CODE_EXPIRATION_SECONDS = 5 * 60;
+
+function formatCountdown(seconds: number) {
+  const minutes = Math.floor(seconds / 60);
+  const remainingSeconds = seconds % 60;
+
+  return `${minutes}:${String(remainingSeconds).padStart(2, "0")}`;
+}
 
 function AuthField({
   id,
@@ -66,6 +77,13 @@ export default function Login() {
   const [t] = useTranslation();
   const navigate = useNavigate();
   const [tab, setTab] = useState<"login" | "register">("login");
+  const [stage, setStage] = useState<AuthStage>("auth");
+  const [resetEmail, setResetEmail] = useState("");
+  const [verificationCode, setVerificationCode] = useState("");
+  const [verificationMessage, setVerificationMessage] = useState("");
+  const [secondsRemaining, setSecondsRemaining] = useState(
+    CODE_EXPIRATION_SECONDS,
+  );
 
   const [loginData, setLoginData] = useState<LoginData>({
     email: "",
@@ -82,6 +100,28 @@ export default function Login() {
 
   const registerMutation = postRegister();
   const loginMutation = postLogin();
+
+  useEffect(() => {
+    if (
+      (stage !== "register-code" && stage !== "forgot-code") ||
+      secondsRemaining === 0
+    ) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      setSecondsRemaining((remaining) => Math.max(remaining - 1, 0));
+    }, 1000);
+
+    return () => window.clearTimeout(timer);
+  }, [stage, secondsRemaining]);
+
+  const showCodeEntry = (nextStage: "register-code" | "forgot-code") => {
+    setStage(nextStage);
+    setVerificationCode("");
+    setVerificationMessage("");
+    setSecondsRemaining(CODE_EXPIRATION_SECONDS);
+  };
 
   const updateLoginField = (field: keyof LoginData, value: string) => {
     setLoginData((previous) => ({ ...previous, [field]: value }));
@@ -138,35 +178,87 @@ export default function Login() {
     registerMutation.mutate(
       { fullName, email, password },
       {
-        onSuccess: () => setTab("login"),
+        onSuccess: () => showCodeEntry("register-code"),
       },
     );
   };
+
+  const handleForgotPasswordSubmit = (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    showCodeEntry("forgot-code");
+  };
+
+  const handleCodeSubmit = (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    if (secondsRemaining === 0) {
+      setVerificationMessage(t("This code has expired."));
+      return;
+    }
+
+    if (!/^\d{6}$/.test(verificationCode)) {
+      setVerificationMessage(t("Enter a valid 6-digit code."));
+      return;
+    }
+
+    setVerificationMessage(t("Code verification isn't connected yet."));
+  };
+
+  const leaveCodeFlow = () => {
+    setStage("auth");
+    setTab("login");
+    setVerificationMessage("");
+  };
+
+  const heading =
+    stage === "register-code"
+      ? t("Verify your email")
+      : stage === "forgot-email"
+        ? t("Reset your password")
+        : stage === "forgot-code"
+          ? t("Enter your reset code")
+          : t("Welcome to Krejto");
+  const intro =
+    stage === "register-code"
+      ? t("Enter the 6-digit code sent to {{email}}.", {
+          email: registerData.email,
+        })
+      : stage === "forgot-email"
+        ? t("Enter your email address to receive a password reset code.")
+        : stage === "forgot-code"
+          ? t("Enter the 6-digit code sent to {{email}}.", {
+              email: resetEmail,
+            })
+          : t("Auth intro");
 
   return (
     <main className="flex min-h-[calc(100svh-1rem)] w-full items-center justify-center px-4 py-5 sm:py-8">
       <section className="w-full max-w-md rounded-2xl border bg-background px-5 py-6 shadow-sm sm:px-8 sm:py-8">
         <div className="mb-6">
-          <h1 className="text-2xl font-semibold tracking-tight">
-            {t("Welcome to Krejto")}
-          </h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{heading}</h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            {t("Auth intro")}
+            {intro}
           </p>
         </div>
 
-        <Tabs value={tab} className="gap-0">
+        <Tabs value={tab} className={stage === "auth" ? "gap-0" : "hidden"}>
           <TabsList className="grid h-11 w-full grid-cols-2 rounded-lg bg-muted p-1">
             <TabsTrigger
               value="login"
-              onClick={() => setTab("login")}
+              onClick={() => {
+                setTab("login");
+                setStage("auth");
+              }}
               className="data-[state=active]:bg-background data-[state=active]:shadow-sm"
             >
               {t("Login")}
             </TabsTrigger>
             <TabsTrigger
               value="register"
-              onClick={() => setTab("register")}
+              onClick={() => {
+                setTab("register");
+                setStage("auth");
+              }}
               className="data-[state=active]:bg-background data-[state=active]:shadow-sm"
             >
               {t("Register")}
@@ -196,6 +288,10 @@ export default function Login() {
                   <button
                     type="button"
                     className="text-xs font-medium text-gray-500 transition-colors hover:text-black"
+                    onClick={() => {
+                      setVerificationMessage("");
+                      setStage("forgot-email");
+                    }}
                   >
                     {t("Forgot password?")}
                   </button>
@@ -313,11 +409,101 @@ export default function Login() {
             </form>
           </TabsContent>
         </Tabs>
-        {registerMutation.isSuccess && (
-          <p className="text-sm text-green-500" role="alert">
-            {t("Registration successful! Please log in")}
-          </p>
-        )}
+        {stage === "forgot-email" ? (
+          <form onSubmit={handleForgotPasswordSubmit} className="space-y-4">
+            <div className="space-y-1.5">
+              <label htmlFor="reset-email" className="text-sm font-medium">
+                {t("Email")}
+              </label>
+              <Input
+                id="reset-email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                placeholder={t("Email placeholder")}
+                required
+                value={resetEmail}
+                onChange={(event) => setResetEmail(event.target.value)}
+                className="h-11"
+              />
+            </div>
+            <Button className="h-11 w-full" type="submit">
+              {t("Send reset code")}
+            </Button>
+            <Button
+              className="w-full"
+              type="button"
+              variant="ghost"
+              onClick={leaveCodeFlow}
+            >
+              {t("Back to login")}
+            </Button>
+          </form>
+        ) : stage === "register-code" || stage === "forgot-code" ? (
+          <form onSubmit={handleCodeSubmit} className="space-y-4" noValidate>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="verification-code"
+                className="text-sm font-medium"
+              >
+                {t("6-digit code")}
+              </label>
+              <Input
+                id="verification-code"
+                name="verificationCode"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                placeholder="000000"
+                required
+                value={verificationCode}
+                className="h-11 text-center text-lg tracking-[0.4em]"
+                onChange={(event) => {
+                  setVerificationCode(
+                    event.target.value.replace(/\D/g, "").slice(0, 6),
+                  );
+                  setVerificationMessage("");
+                }}
+              />
+            </div>
+            <p
+              className="text-sm text-muted-foreground"
+              role="timer"
+              aria-live="off"
+            >
+              {secondsRemaining > 0
+                ? t("Time remaining: {{time}}", {
+                    time: formatCountdown(secondsRemaining),
+                  })
+                : t("This code has expired.")}
+            </p>
+            <p className="text-sm text-muted-foreground" role="note">
+              {t("Email delivery and code verification aren't connected yet.")}
+            </p>
+            {verificationMessage ? (
+              <p className="text-sm text-muted-foreground" role="status">
+                {verificationMessage}
+              </p>
+            ) : null}
+            <Button
+              className="h-11 w-full"
+              type="submit"
+              disabled={secondsRemaining === 0 || verificationCode.length !== 6}
+            >
+              {t("Verify code")}
+            </Button>
+            <Button
+              className="w-full"
+              type="button"
+              variant="ghost"
+              onClick={leaveCodeFlow}
+            >
+              {t("Back to login")}
+            </Button>
+          </form>
+        ) : null}
       </section>
     </main>
   );

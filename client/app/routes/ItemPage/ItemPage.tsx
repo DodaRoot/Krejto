@@ -144,13 +144,6 @@ export default function ItemPage({ loaderData }: Route.ComponentProps) {
 
   return (
     <main className="mx-auto w-full max-w-6xl space-y-6 py-6">
-      <Button asChild variant="ghost" className="-ml-3">
-        <Link to="/search">
-          <ArrowLeft aria-hidden="true" />
-          {t("Back to search results")}
-        </Link>
-      </Button>
-
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(18rem,1fr)]">
         <section className="space-y-6" aria-label={t("Service photos")}>
           <Carousel opts={{ loop: false }} className="mx-12">
