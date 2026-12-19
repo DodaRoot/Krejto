@@ -218,33 +218,37 @@ export default function Landing() {
       <section className="w-full flex gap-5">
         <Card className="w-full h-full">
           <CardHeader>
-            <CardTitle>Si ta perdori Krejto.com</CardTitle>
+            <CardTitle>{t("How to use Krejto")}</CardTitle>
             <CardDescription>
-              Ketu mund te gjeni informate reth Krejto.com dhe perdorimit te tij
+              {t(
+                "Follow these steps to find or offer a service on Krejto.",
+              )}
             </CardDescription>
           </CardHeader>
           <CardContent>
             <Accordion type="single" collapsible defaultValue="item-1">
               <AccordionItem value="item-1">
-                <AccordionTrigger>Is it accessible?</AccordionTrigger>
+                <AccordionTrigger>{t("How do I find a service?")}</AccordionTrigger>
                 <AccordionContent>
-                  Yes. It adheres to the WAI-ARIA design pattern.
+                  {t(
+                    "Use the search bar to enter a description, category, or city. Then open a result to see its price, location, photos, and reviews.",
+                  )}
                 </AccordionContent>
               </AccordionItem>
               <AccordionItem value="item-2">
-                <AccordionTrigger>Si mund te gjej sherbime?</AccordionTrigger>
+                <AccordionTrigger>{t("How do I contact a provider?")}</AccordionTrigger>
                 <AccordionContent>
-                  Vetem kerko kategorine dhe qytetin qe deshironi dhe klikoni
-                  butonin "Search" per te gjetur rezultatet.
+                  {t(
+                    "Open the service you want and use the email or phone number shown on the provider's profile to discuss availability and details.",
+                  )}
                 </AccordionContent>
               </AccordionItem>
               <AccordionItem value="item-3">
-                <AccordionTrigger>Si mund te ofroj sherbime?</AccordionTrigger>
+                <AccordionTrigger>{t("How do I offer a service?")}</AccordionTrigger>
                 <AccordionContent>
-                  Vetem klikoni butonin "Ofroni sherbime" dhe plotesoni
-                  formularin me te dhenat e nevojshme. Pas plotesimit, do te
-                  merrni nje email konfirmimi dhe sherbimi juaj do te publikohet
-                  ne platforme.
+                  {t(
+                    "Register or log in, open your Profile, and choose Add new service. Fill in the description, category, locations, address, price, and up to 3 photos.",
+                  )}
                 </AccordionContent>
               </AccordionItem>
             </Accordion>

@@ -363,6 +363,8 @@ export default function SearchPage() {
                       alt={service.description}
                       className="block max-h-64 w-full bg-muted object-contain"
                       loading="lazy"
+                      decoding="async"
+                      fetchPriority="low"
                     />
                   ) : (
                     <div className="flex aspect-video items-center justify-center bg-muted text-muted-foreground">

@@ -1,5 +1,4 @@
 import {
-  ArrowLeft,
   Mail,
   MapPin,
   MessageCircle,
@@ -126,12 +125,6 @@ export default function ItemPage({ loaderData }: Route.ComponentProps) {
             )}
           </AlertDescription>
         </Alert>
-        <Button asChild variant="outline" className="mt-4">
-          <Link to="/search">
-            <ArrowLeft aria-hidden="true" />
-            {t("Back to search results")}
-          </Link>
-        </Button>
       </div>
     );
   }
@@ -155,7 +148,9 @@ export default function ItemPage({ loaderData }: Route.ComponentProps) {
                       src={url}
                       alt={t("Service photo {{number}}", { number: index + 1 })}
                       className="aspect-[16/10] w-full rounded-xl object-cover"
-                      loading="lazy"
+                      loading={index === 0 ? "eager" : "lazy"}
+                      decoding="async"
+                      fetchPriority={index === 0 ? "high" : "low"}
                     />
                   </CarouselItem>
                 ))

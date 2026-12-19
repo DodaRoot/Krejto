@@ -284,12 +284,16 @@ export default function MyService() {
                         src={photoPreviews[index]}
                         alt={t("Selected photo {{number}}", { number: index + 1 })}
                         className="absolute inset-0 h-full w-full rounded-md object-cover"
+                        decoding="async"
                       />
                     ) : !photoPreviews[index] && service?.imageUrls?.[index] ? (
                       <img
                         src={service.imageUrls[index]}
                         alt={t("Existing photo {{number}}", { number: index + 1 })}
                         className="absolute inset-0 h-full w-full rounded-md object-cover"
+                        loading="lazy"
+                        decoding="async"
+                        fetchPriority="low"
                       />
                     ) : (
                     <ImagePlus
