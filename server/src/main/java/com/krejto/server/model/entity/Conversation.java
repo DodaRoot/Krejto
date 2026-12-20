@@ -41,6 +41,14 @@ public class Conversation {
         return id;
     }
 
+    public UUID getUserOneId() {
+        return userOne.getId();
+    }
+
+    public UUID getUserTwoId() {
+        return userTwo.getId();
+    }
+
     public User getUserOne() {
         return userOne;
     }

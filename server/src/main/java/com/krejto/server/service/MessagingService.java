@@ -1,0 +1,80 @@
+package com.krejto.server.service;
+
+import com.krejto.server.exceptions.UserNotFound;
+import com.krejto.server.model.dto.MessagingDTO;
+import com.krejto.server.model.dto.UserDTO;
+import com.krejto.server.model.entity.Conversation;
+import com.krejto.server.model.entity.Message;
+import com.krejto.server.model.entity.User;
+import com.krejto.server.repository.ConversationRepository;
+import com.krejto.server.repository.MessageRepository;
+import com.krejto.server.repository.UserRepository;
+import org.springframework.stereotype.Service;
+
+import java.security.Principal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+@Service
+public class MessagingService {
+    private final UserRepository userRepository;
+    private final MessageRepository messagingRepository;
+    private final ConversationRepository conversationRepository;
+
+    public MessagingService(MessageRepository messagingRepository, ConversationRepository conversationRepository,  UserRepository userRepository) {
+        this.messagingRepository = messagingRepository;
+        this.conversationRepository = conversationRepository;
+        this.userRepository = userRepository;
+    }
+
+    public List<MessagingDTO.GetConversationResponse> getConversations(Principal principal) {
+        User user = userRepository.findByEmail(principal.getName()).orElseThrow(UserNotFound::new);
+        List<Conversation> conversations = conversationRepository.findByUserOneIdOrUserTwoId(user.getId());
+        List<MessagingDTO.GetConversationResponse> getConversationsResponses = new ArrayList<>();
+        for (Conversation conversation : conversations) {
+            User conversator;
+            if (conversation.getUserOne().getId().equals(user.getId())) {
+                conversator = conversation.getUserTwo();
+            } else {
+                conversator = conversation.getUserOne();
+            }
+            UserDTO.GetUserResponse getUserResponse = new UserDTO.GetUserResponse(conversator.getId(), conversator.getFullName(), conversator.getEmail(), conversator.getPhoneNumber(), conversator.getCreatedAt());
+            MessagingDTO.GetConversationResponse getConversationResponse = new MessagingDTO.GetConversationResponse(conversation.getId(), getUserResponse, conversation.getLastReadAt(conversator.getId()), conversation.getCreatedAt());
+            getConversationsResponses.add(getConversationResponse);
+        }
+        return getConversationsResponses;
+    }
+
+    public List<MessagingDTO.GetConversationMessagesResponse> getMessagesByConversation(MessagingDTO.GetConversationMessagesRequest getConversationMessagesRequest) {
+        List<Message> messages = messagingRepository.findByConversationId(getConversationMessagesRequest.conversationId());
+        List<MessagingDTO.GetConversationMessagesResponse> getConversationMessagesResponses = new ArrayList<>();
+        for (Message message : messages) {
+            MessagingDTO.GetConversationMessagesResponse  getConversationMessagesResponse = new MessagingDTO.GetConversationMessagesResponse(message.getId(), message.getSender().getId(), message.getContent(), message.getCreatedAt());
+            getConversationMessagesResponses.add(getConversationMessagesResponse);
+        }
+        return getConversationMessagesResponses;
+    }
+
+    public MessagingDTO.GetConversationResponse createConversationWithUser(Principal principal, MessagingDTO.CreateConversationRequest createConversationRequest) {
+        User userOne = userRepository.findByEmail(principal.getName()).orElseThrow(UserNotFound::new);
+        User conversator = userRepository.findById(createConversationRequest.conversatorId()).orElseThrow(UserNotFound::new);
+
+        Conversation conversation = new Conversation(userOne, conversator);
+        conversationRepository.save(conversation);
+        UserDTO.GetUserResponse getUserResponse = new UserDTO.GetUserResponse(conversator.getId(), conversator.getFullName(), conversator.getEmail(), conversator.getPhoneNumber(), conversator.getCreatedAt());
+        MessagingDTO.GetConversationResponse getConversationResponse = new MessagingDTO.GetConversationResponse(conversation.getId(), getUserResponse, conversation.getLastReadAt(conversator.getId()), conversation.getCreatedAt());
+
+        return getConversationResponse;
+    }
+
+    public Message CreateMessageInConversation(UUID conversationId, String content, Principal principal) {
+        Conversation conversation = conversationRepository.findById(conversationId).orElseThrow();
+        User user = userRepository.findByEmail(principal.getName()).orElseThrow(UserNotFound::new);
+
+        Message message = new Message(conversation, user, content);
+        messagingRepository.save(message);
+
+        return message;
+    }
+}
