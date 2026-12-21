@@ -25,14 +25,20 @@ public class MessagingController {
     }
 
     @GetMapping("/getMessagesByConversation")
-    public List<MessagingDTO.GetConversationMessagesResponse> getMessagesByConversation(@Valid @RequestBody MessagingDTO.GetConversationMessagesRequest getConversationMessagesRequest) {
-        List<MessagingDTO.GetConversationMessagesResponse> getConversationMessagesResponses = messagingService.getMessagesByConversation(getConversationMessagesRequest);
+    public List<MessagingDTO.GetConversationMessageResponse> getMessagesByConversation(@Valid @RequestBody MessagingDTO.GetConversationMessagesRequest getConversationMessagesRequest) {
+        List<MessagingDTO.GetConversationMessageResponse> getConversationMessagesResponses = messagingService.getMessagesByConversation(getConversationMessagesRequest);
         return getConversationMessagesResponses;
     }
 
     @PostMapping("/newConversation")
-    public MessagingDTO.GetConversationResponse CreateConversationWithUser(Principal principal, @Valid @RequestBody MessagingDTO.CreateConversationRequest createConversationRequest) {
+    public MessagingDTO.GetConversationResponse createConversationWithUser(Principal principal, @Valid @RequestBody MessagingDTO.CreateConversationRequest createConversationRequest) {
         MessagingDTO.GetConversationResponse getConversationResponse = messagingService.createConversationWithUser(principal, createConversationRequest);
         return  getConversationResponse;
+    }
+
+    @PostMapping("/newMessageInConversation")
+    public MessagingDTO.GetConversationMessageResponse createMessageInConversation(Principal principal, @Valid @RequestBody MessagingDTO.CreateMessageInConversation createMessageInConversation) {
+        MessagingDTO.GetConversationMessageResponse getConversationMessageResponse = messagingService.createMessageInConversation(principal, createMessageInConversation);
+        return getConversationMessageResponse;
     }
 }

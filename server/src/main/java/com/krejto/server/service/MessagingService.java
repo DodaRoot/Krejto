@@ -30,7 +30,7 @@ public class MessagingService {
 
     public List<MessagingDTO.GetConversationResponse> getConversations(Principal principal) {
         User user = userRepository.findByEmail(principal.getName()).orElseThrow(UserNotFound::new);
-        List<Conversation> conversations = conversationRepository.findByUserOneIdOrUserTwoId(user.getId());
+        List<Conversation> conversations = conversationRepository.findByUser(user.getId());
         List<MessagingDTO.GetConversationResponse> getConversationsResponses = new ArrayList<>();
         for (Conversation conversation : conversations) {
             User conversator;
@@ -46,11 +46,11 @@ public class MessagingService {
         return getConversationsResponses;
     }
 
-    public List<MessagingDTO.GetConversationMessagesResponse> getMessagesByConversation(MessagingDTO.GetConversationMessagesRequest getConversationMessagesRequest) {
+    public List<MessagingDTO.GetConversationMessageResponse> getMessagesByConversation(MessagingDTO.GetConversationMessagesRequest getConversationMessagesRequest) {
         List<Message> messages = messagingRepository.findByConversationId(getConversationMessagesRequest.conversationId());
-        List<MessagingDTO.GetConversationMessagesResponse> getConversationMessagesResponses = new ArrayList<>();
+        List<MessagingDTO.GetConversationMessageResponse> getConversationMessagesResponses = new ArrayList<>();
         for (Message message : messages) {
-            MessagingDTO.GetConversationMessagesResponse  getConversationMessagesResponse = new MessagingDTO.GetConversationMessagesResponse(message.getId(), message.getSender().getId(), message.getContent(), message.getCreatedAt());
+            MessagingDTO.GetConversationMessageResponse  getConversationMessagesResponse = new MessagingDTO.GetConversationMessageResponse(message.getId(), message.getSender().getId(), message.getContent(), message.getCreatedAt());
             getConversationMessagesResponses.add(getConversationMessagesResponse);
         }
         return getConversationMessagesResponses;
@@ -68,13 +68,15 @@ public class MessagingService {
         return getConversationResponse;
     }
 
-    public Message CreateMessageInConversation(UUID conversationId, String content, Principal principal) {
-        Conversation conversation = conversationRepository.findById(conversationId).orElseThrow();
+    public MessagingDTO.GetConversationMessageResponse createMessageInConversation(Principal principal, MessagingDTO.CreateMessageInConversation createMessageInConversation) {
+        Conversation conversation = conversationRepository.findById(createMessageInConversation.conversationId()).orElseThrow();
         User user = userRepository.findByEmail(principal.getName()).orElseThrow(UserNotFound::new);
 
-        Message message = new Message(conversation, user, content);
+        Message message = new Message(conversation, user, createMessageInConversation.content());
         messagingRepository.save(message);
 
-        return message;
+        MessagingDTO.GetConversationMessageResponse getConversationMessageResponse = new MessagingDTO.GetConversationMessageResponse(message.getId(), message.getSender().getId(), message.getContent(), message.getCreatedAt());
+
+        return getConversationMessageResponse;
     }
 }

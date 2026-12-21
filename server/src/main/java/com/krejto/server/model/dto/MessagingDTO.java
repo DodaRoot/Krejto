@@ -1,9 +1,7 @@
 package com.krejto.server.model.dto;
 
-import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 
-import java.security.Principal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -17,7 +15,7 @@ public class MessagingDTO {
             LocalDateTime createdAt
     ) {}
 
-    public record GetConversationMessagesResponse(
+    public record GetConversationMessageResponse(
             UUID messageId,
             UUID senderId,
             String content,
@@ -26,5 +24,10 @@ public class MessagingDTO {
 
     public record CreateConversationRequest(
             @NotNull UUID conversatorId
+    ) {}
+
+    public record CreateMessageInConversation(
+            @NotNull UUID conversationId,
+            @NotNull String content
     ) {}
 }
