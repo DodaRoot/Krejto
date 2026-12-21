@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.security.Principal;
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("api/v1/messaging")
@@ -25,7 +26,8 @@ public class MessagingController {
     }
 
     @GetMapping("/getMessagesByConversation")
-    public List<MessagingDTO.GetConversationMessageResponse> getMessagesByConversation(@Valid @RequestBody MessagingDTO.GetConversationMessagesRequest getConversationMessagesRequest) {
+    public List<MessagingDTO.GetConversationMessageResponse> getMessagesByConversation(@RequestParam UUID conversationId) {
+        MessagingDTO.GetConversationMessagesRequest getConversationMessagesRequest = new MessagingDTO.GetConversationMessagesRequest(conversationId);
         List<MessagingDTO.GetConversationMessageResponse> getConversationMessagesResponses = messagingService.getMessagesByConversation(getConversationMessagesRequest);
         return getConversationMessagesResponses;
     }

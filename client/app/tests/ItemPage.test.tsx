@@ -18,6 +18,7 @@ const filterService = {
     serviceDescription: "Residential and commercial cleaning services",
   },
   getUserResponse: {
+    id: "provider-001",
     fullName: "John Doe",
     email: "john.doe@example.com",
     phoneNumber: "+38344123456",

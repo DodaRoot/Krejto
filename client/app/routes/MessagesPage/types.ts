@@ -1,23 +1,33 @@
-import type { MockConversation } from "../../mock";
+import type {
+  Conversation,
+  ConversationMessage,
+} from "../../apis/messaging/types";
 
 export interface ConversationListProps {
-  conversations: MockConversation[];
-  selectedId: number | null;
-  onSelect: (id: number) => void;
+  conversations: Conversation[];
+  selectedId: string | null;
+  onSelect: (id: string) => void;
 }
 
 export interface MessageBubbleProps {
-  message: string;
-  sender: "me" | "other";
-  timestamp: string;
+  message: ConversationMessage;
+  isMine: boolean;
 }
 
 export interface ChatHeaderProps {
-  conversation: MockConversation;
+  conversation: Conversation;
   onBack?: () => void;
 }
 
 export interface ChatViewProps {
-  conversation: MockConversation | null;
+  conversation: Conversation | null;
+  messages: ConversationMessage[];
+  isLoading: boolean;
+  error: string | null;
+  sendError: string | null;
+  isSending: boolean;
+  draft: string;
+  onDraftChange: (draft: string) => void;
+  onSend: (content: string) => Promise<void>;
   onBack?: () => void;
 }

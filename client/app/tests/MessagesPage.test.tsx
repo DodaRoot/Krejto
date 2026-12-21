@@ -1,22 +1,106 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import Messages from "../routes/MessagesPage/Messages";
+import {
+  getConversationMessages,
+  getConversations,
+  sendConversationMessage,
+} from "../apis/messaging";
+import type {
+  Conversation,
+  ConversationMessage,
+} from "../apis/messaging/types";
 
-vi.mock("react-i18next", () => ({
-  useTranslation: () => [(key: string) => key],
+const { translate } = vi.hoisted(() => ({
+  translate: (key: string) => key,
 }));
 
-describe("Messages page", () => {
-  it("shows the inbox and initial conversation", () => {
-    render(<Messages />);
+vi.mock("react-i18next", () => ({
+  useTranslation: () => [translate],
+}));
 
-    expect(screen.getByRole("heading", { name: "Inbox" })).toBeTruthy();
+vi.mock("../apis/messaging", () => ({
+  getConversationMessages: vi.fn(),
+  getConversations: vi.fn(),
+  sendConversationMessage: vi.fn(),
+}));
+
+const conversations: Conversation[] = [
+  {
+    conversationId: "conversation-1",
+    conversatorDTO: {
+      id: "user-2",
+      fullName: "Arta Krasniqi",
+      email: "arta@example.com",
+      phoneNumber: null,
+      createdAt: "2026-03-01T10:00:00",
+    },
+    conversatorLastReadAt: null,
+    createdAt: "2026-03-01T10:00:00",
+  },
+];
+
+const messages: ConversationMessage[] = [
+  {
+    messageId: "message-1",
+    senderId: "user-1",
+    content: "Hello from the API",
+    createdAt: "2026-03-01T10:05:00",
+  },
+];
+
+function renderMessages() {
+  return render(
+    <MemoryRouter>
+      <Messages />
+    </MemoryRouter>,
+  );
+}
+
+describe("Messages page", () => {
+  beforeEach(() => {
+    localStorage.setItem("token", "test-token");
+    vi.clearAllMocks();
+    vi.mocked(getConversations).mockResolvedValue(conversations);
+    vi.mocked(getConversationMessages).mockResolvedValue(messages);
+  });
+
+  it("loads the inbox and selected conversation from the messaging API", async () => {
+    renderMessages();
+
+    expect(await screen.findByRole("heading", { name: "Inbox" })).toBeTruthy();
     expect(
-      screen.getAllByRole("heading", { name: "Arta Krasniqi" }).length,
-    ).toBe(2);
-    expect(
-      screen.getByText("Përshëndetje, a jeni e lirë për një instalim nesër?"),
+      await screen.findByRole("heading", { name: "Arta Krasniqi" }),
     ).toBeTruthy();
+    expect(await screen.findByText("Hello from the API")).toBeTruthy();
+    expect(getConversations).toHaveBeenCalledOnce();
+    expect(getConversationMessages).toHaveBeenCalledWith("conversation-1");
+  });
+
+  it("sends a message to the selected conversation", async () => {
+    const sentMessage: ConversationMessage = {
+      messageId: "message-2",
+      senderId: "user-1",
+      content: "A new message",
+      createdAt: "2026-03-01T10:06:00",
+    };
+    vi.mocked(sendConversationMessage).mockResolvedValue(sentMessage);
+
+    renderMessages();
+
+    const input = await screen.findByRole("textbox", {
+      name: "Type a message",
+    });
+    fireEvent.change(input, { target: { value: "A new message" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    expect(sendConversationMessage).toHaveBeenCalledWith(
+      "conversation-1",
+      "A new message",
+    );
+    expect(await screen.findByText("A new message")).toBeTruthy();
+    await waitFor(() => expect((input as HTMLInputElement).value).toBe(""));
   });
 });

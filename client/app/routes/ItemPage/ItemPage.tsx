@@ -8,9 +8,10 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useLocation } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 
 import type { FilterService } from "~/apis/filterServices/types";
+import { createConversation, getConversations } from "~/apis/messaging";
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -68,9 +69,10 @@ export function isFilterService(value: unknown): value is FilterService {
     typeof typeOfService.serviceName === "string" &&
     typeof typeOfService.serviceDescription === "string" &&
     isRecord(user) &&
+    typeof user.id === "string" &&
     typeof user.fullName === "string" &&
     typeof user.email === "string" &&
-    typeof user.phoneNumber === "string" &&
+    (typeof user.phoneNumber === "string" || user.phoneNumber === null) &&
     typeof user.createdAt === "string"
   );
 }
@@ -105,14 +107,50 @@ export async function loader({ params }: Route.LoaderArgs) {
 
 export default function ItemPage({ loaderData }: Route.ComponentProps) {
   const location = useLocation();
+  const navigate = useNavigate();
   const { t } = useTranslation();
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isStartingConversation, setIsStartingConversation] = useState(false);
+  const [messageError, setMessageError] = useState<string | null>(null);
   const state = location.state as ItemPageLocationState;
   const service = isFilterService(state?.service) ? state.service : null;
 
   useEffect(() => {
     setIsLoggedIn(Boolean(localStorage.getItem("token")));
   }, []);
+
+  const handleMessageProvider = async () => {
+    if (!service) {
+      return;
+    }
+
+    if (!localStorage.getItem("token")) {
+      navigate("/loginOrRegister");
+      return;
+    }
+
+    setIsStartingConversation(true);
+    setMessageError(null);
+    try {
+      const conversations = await getConversations();
+      const existingConversation = conversations.find(
+        (conversation) =>
+          conversation.conversatorDTO.id === service.getUserResponse.id,
+      );
+      const conversation =
+        existingConversation ??
+        (await createConversation(service.getUserResponse.id));
+      navigate(`/messages?conversationId=${conversation.conversationId}`);
+    } catch (requestError: unknown) {
+      setMessageError(
+        requestError instanceof Error
+          ? requestError.message
+          : t("Unable to start a conversation."),
+      );
+    } finally {
+      setIsStartingConversation(false);
+    }
+  };
 
   if (!service || service.id !== loaderData) {
     return (
@@ -256,32 +294,42 @@ export default function ItemPage({ loaderData }: Route.ComponentProps) {
                   <Mail aria-hidden="true" className="size-4" />
                   {service.getUserResponse.email}
                 </a>
-                <a
-                  className="flex items-center gap-2 text-sm text-muted-foreground underline-offset-4 hover:underline"
-                  href={`tel:${service.getUserResponse.phoneNumber}`}
-                >
-                  <Phone aria-hidden="true" className="size-4" />
-                  {service.getUserResponse.phoneNumber}
-                </a>
+                {service.getUserResponse.phoneNumber && (
+                  <a
+                    className="flex items-center gap-2 text-sm text-muted-foreground underline-offset-4 hover:underline"
+                    href={`tel:${service.getUserResponse.phoneNumber}`}
+                  >
+                    <Phone aria-hidden="true" className="size-4" />
+                    {service.getUserResponse.phoneNumber}
+                  </a>
+                )}
                 {memberSince && (
                   <p className="text-sm text-muted-foreground">
                     {t("Member since")}: {memberSince}
                   </p>
                 )}
-                <Button className="w-full" disabled>
+                <Button
+                  className="w-full"
+                  disabled={isStartingConversation}
+                  onClick={() => void handleMessageProvider()}
+                >
                   <MessageCircle aria-hidden="true" />
-                  {t("Message provider")}
+                  {isStartingConversation
+                    ? t("Opening conversation...")
+                    : t("Message provider")}
                 </Button>
+                {messageError && (
+                  <p className="text-sm text-destructive" role="alert">
+                    {messageError}
+                  </p>
+                )}
               </div>
             </CardContent>
           </Card>
         </aside>
       </div>
 
-      <section
-        aria-labelledby="service-reviews-heading"
-        className="space-y-4"
-      >
+      <section aria-labelledby="service-reviews-heading" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="service-reviews-heading" className="text-xl font-semibold">
             {t("Reviews")}

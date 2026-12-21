@@ -10,9 +10,10 @@ export interface FilterService {
     serviceDescription: string;
   };
   getUserResponse: {
+    id: string;
     fullName: string;
     email: string;
-    phoneNumber: string;
+    phoneNumber: string | null;
     createdAt: string;
   };
   id: string;
