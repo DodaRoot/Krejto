@@ -6,12 +6,15 @@ import type {
 export interface ConversationListProps {
   conversations: Conversation[];
   selectedId: string | null;
+  isFiltered: boolean;
+  readConversationIds: Set<string>;
   onSelect: (id: string) => void;
 }
 
 export interface MessageBubbleProps {
   message: ConversationMessage;
   isMine: boolean;
+  isSeen: boolean;
 }
 
 export interface ChatHeaderProps {

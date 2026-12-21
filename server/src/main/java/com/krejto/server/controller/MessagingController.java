@@ -26,9 +26,9 @@ public class MessagingController {
     }
 
     @GetMapping("/getMessagesByConversation")
-    public List<MessagingDTO.GetConversationMessageResponse> getMessagesByConversation(@RequestParam UUID conversationId) {
+    public List<MessagingDTO.GetConversationMessageResponse> getMessagesByConversation(Principal principal, @RequestParam UUID conversationId) {
         MessagingDTO.GetConversationMessagesRequest getConversationMessagesRequest = new MessagingDTO.GetConversationMessagesRequest(conversationId);
-        List<MessagingDTO.GetConversationMessageResponse> getConversationMessagesResponses = messagingService.getMessagesByConversation(getConversationMessagesRequest);
+        List<MessagingDTO.GetConversationMessageResponse> getConversationMessagesResponses = messagingService.getMessagesByConversation(principal, getConversationMessagesRequest);
         return getConversationMessagesResponses;
     }
 

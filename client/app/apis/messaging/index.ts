@@ -1,6 +1,7 @@
 import type { Conversation, ConversationMessage } from "./types";
 
 const API_URL = "http://localhost:3000/api/v1/messaging";
+export const MESSAGES_READ_EVENT = "krejto:messages-read";
 
 function authHeaders(): HeadersInit {
   const token = localStorage.getItem("token");
@@ -37,7 +38,9 @@ export async function getConversationMessages(
     `${API_URL}/getMessagesByConversation?conversationId=${encodeURIComponent(conversationId)}`,
     { headers: authHeaders() },
   );
-  return readResponse<ConversationMessage[]>(response);
+  const messages = await readResponse<ConversationMessage[]>(response);
+  window.dispatchEvent(new Event(MESSAGES_READ_EVENT));
+  return messages;
 }
 
 export async function createConversation(

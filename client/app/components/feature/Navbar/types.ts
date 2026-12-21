@@ -6,6 +6,8 @@ export interface NavItemProps {
   label: string;
   link: string;
   className?: string;
+  hasUnread?: boolean;
+  statusMessage?: string | null;
 }
 
 export interface NotificationsDropdownProps {

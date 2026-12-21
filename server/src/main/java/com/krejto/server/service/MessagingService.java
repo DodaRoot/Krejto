@@ -9,7 +9,9 @@ import com.krejto.server.model.entity.User;
 import com.krejto.server.repository.ConversationRepository;
 import com.krejto.server.repository.MessageRepository;
 import com.krejto.server.repository.UserRepository;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.security.Principal;
 import java.util.ArrayList;
@@ -40,13 +42,26 @@ public class MessagingService {
                 conversator = conversation.getUserOne();
             }
             UserDTO.GetUserResponse getUserResponse = new UserDTO.GetUserResponse(conversator.getId(), conversator.getFullName(), conversator.getEmail(), conversator.getPhoneNumber(), conversator.getCreatedAt());
-            MessagingDTO.GetConversationResponse getConversationResponse = new MessagingDTO.GetConversationResponse(conversation.getId(), getUserResponse, conversation.getLastReadAt(conversator.getId()), conversation.getCreatedAt());
+            Message latestIncomingMessage = messagingRepository.findFirstByConversationIdAndSenderIdNotOrderByCreatedAtDesc(conversation.getId(), user.getId()).orElse(null);
+            var userLastReadAt = conversation.getLastReadAt(user.getId());
+            boolean hasUnreadMessages = latestIncomingMessage != null
+                    && (userLastReadAt == null || latestIncomingMessage.getCreatedAt().isAfter(userLastReadAt));
+            MessagingDTO.GetConversationResponse getConversationResponse = new MessagingDTO.GetConversationResponse(conversation.getId(), getUserResponse, conversation.getLastReadAt(conversator.getId()), conversation.getCreatedAt(), hasUnreadMessages);
             getConversationsResponses.add(getConversationResponse);
         }
         return getConversationsResponses;
     }
 
-    public List<MessagingDTO.GetConversationMessageResponse> getMessagesByConversation(MessagingDTO.GetConversationMessagesRequest getConversationMessagesRequest) {
+    public List<MessagingDTO.GetConversationMessageResponse> getMessagesByConversation(Principal principal, MessagingDTO.GetConversationMessagesRequest getConversationMessagesRequest) {
+        User user = userRepository.findByEmail(principal.getName()).orElseThrow(UserNotFound::new);
+        Conversation conversation = conversationRepository.findById(getConversationMessagesRequest.conversationId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (!conversation.getUserOneId().equals(user.getId()) && !conversation.getUserTwoId().equals(user.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        conversation.markReadBy(user.getId());
+        conversationRepository.save(conversation);
+
         List<Message> messages = messagingRepository.findByConversationId(getConversationMessagesRequest.conversationId());
         List<MessagingDTO.GetConversationMessageResponse> getConversationMessagesResponses = new ArrayList<>();
         for (Message message : messages) {
@@ -63,7 +78,7 @@ public class MessagingService {
         Conversation conversation = new Conversation(userOne, conversator);
         conversationRepository.save(conversation);
         UserDTO.GetUserResponse getUserResponse = new UserDTO.GetUserResponse(conversator.getId(), conversator.getFullName(), conversator.getEmail(), conversator.getPhoneNumber(), conversator.getCreatedAt());
-        MessagingDTO.GetConversationResponse getConversationResponse = new MessagingDTO.GetConversationResponse(conversation.getId(), getUserResponse, conversation.getLastReadAt(conversator.getId()), conversation.getCreatedAt());
+        MessagingDTO.GetConversationResponse getConversationResponse = new MessagingDTO.GetConversationResponse(conversation.getId(), getUserResponse, conversation.getLastReadAt(conversator.getId()), conversation.getCreatedAt(), false);
 
         return getConversationResponse;
     }

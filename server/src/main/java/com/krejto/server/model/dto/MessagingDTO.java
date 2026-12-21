@@ -12,7 +12,8 @@ public class MessagingDTO {
             UUID conversationId,
             UserDTO.GetUserResponse conversatorDTO,
             LocalDateTime conversatorLastReadAt,
-            LocalDateTime createdAt
+            LocalDateTime createdAt,
+            boolean hasUnreadMessages
     ) {}
 
     public record GetConversationMessageResponse(

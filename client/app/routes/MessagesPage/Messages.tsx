@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Send, Search, ArrowLeft } from "lucide-react";
+import { Send, Search, ArrowLeft, Eye } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
@@ -29,6 +29,8 @@ function formatTimestamp(timestamp: string): string {
 function ConversationList({
   conversations,
   selectedId,
+  isFiltered,
+  readConversationIds,
   onSelect,
 }: ConversationListProps) {
   const [t] = useTranslation();
@@ -36,7 +38,9 @@ function ConversationList({
   if (conversations.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center h-full p-4 text-center">
-        <p className="text-muted-foreground">{t("No conversations")}</p>
+        <p className="text-muted-foreground">
+          {t(isFiltered ? "No matching conversations" : "No conversations")}
+        </p>
       </div>
     );
   }
@@ -68,13 +72,23 @@ function ConversationList({
               {formatTimestamp(conversation.createdAt)}
             </p>
           </div>
+          {conversation.hasUnreadMessages &&
+            !readConversationIds.has(conversation.conversationId) && (
+              <span
+                role="img"
+                aria-label={t("Unread messages")}
+                className="size-2 shrink-0 rounded-full bg-red-500"
+              />
+            )}
         </button>
       ))}
     </div>
   );
 }
 
-function MessageBubble({ message, isMine }: MessageBubbleProps) {
+function MessageBubble({ message, isMine, isSeen }: MessageBubbleProps) {
+  const [t] = useTranslation();
+
   return (
     <div
       className={`flex gap-2 mb-4 ${isMine ? "justify-end" : "justify-start"}`}
@@ -95,6 +109,18 @@ function MessageBubble({ message, isMine }: MessageBubbleProps) {
         >
           {formatTimestamp(message.createdAt)}
         </time>
+        {isMine && isSeen && (
+          <span
+            className="mt-1 flex justify-end"
+            role="img"
+            aria-label={t("Seen")}
+          >
+            <Eye
+              aria-hidden="true"
+              className="size-3 text-primary-foreground/70"
+            />
+          </span>
+        )}
       </div>
     </div>
   );
@@ -139,6 +165,24 @@ function ChatView({
   onBack,
 }: ChatViewProps) {
   const [t] = useTranslation();
+  const lastSeenMessageId = (() => {
+    if (!conversation?.conversatorLastReadAt) {
+      return null;
+    }
+
+    const lastReadTime = Date.parse(conversation.conversatorLastReadAt);
+    if (!Number.isFinite(lastReadTime)) {
+      return null;
+    }
+
+    return [...messages]
+      .reverse()
+      .find(
+        (message) =>
+          message.senderId !== conversation.conversatorDTO.id &&
+          Date.parse(message.createdAt) <= lastReadTime,
+      )?.messageId;
+  })();
 
   if (!conversation) {
     return (
@@ -165,6 +209,7 @@ function ChatView({
               key={message.messageId}
               message={message}
               isMine={message.senderId !== conversation.conversatorDTO.id}
+              isSeen={message.messageId === lastSeenMessageId}
             />
           ))
         ) : (
@@ -218,7 +263,11 @@ export default function Messages() {
   const [token, setToken] = useState<string | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [readConversationIds, setReadConversationIds] = useState<Set<string>>(
+    () => new Set(),
+  );
   const [messages, setMessages] = useState<ConversationMessage[]>([]);
+  const [searchQuery, setSearchQuery] = useState("");
   const [isLoadingConversations, setIsLoadingConversations] = useState(true);
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
   const [isSending, setIsSending] = useState(false);
@@ -244,15 +293,39 @@ export default function Messages() {
     }
 
     let cancelled = false;
-    setIsLoadingConversations(true);
-    setConversationsError(null);
-    getConversations()
-      .then((response) => {
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+
+    const loadConversations = async (initialLoad = false) => {
+      if (initialLoad) {
+        setIsLoadingConversations(true);
+      }
+
+      try {
+        const response = await getConversations();
         if (!cancelled) {
           setConversations(response);
+          setReadConversationIds((currentIds) => {
+            if (
+              !response.some(
+                (conversation) =>
+                  conversation.hasUnreadMessages &&
+                  currentIds.has(conversation.conversationId),
+              )
+            ) {
+              return currentIds;
+            }
+
+            const updatedIds = new Set(currentIds);
+            response.forEach((conversation) => {
+              if (conversation.hasUnreadMessages) {
+                updatedIds.delete(conversation.conversationId);
+              }
+            });
+            return updatedIds;
+          });
+          setConversationsError(null);
         }
-      })
-      .catch((requestError: unknown) => {
+      } catch (requestError: unknown) {
         if (!cancelled) {
           setConversationsError(
             requestError instanceof Error
@@ -260,15 +333,21 @@ export default function Messages() {
               : t("Unable to load conversations."),
           );
         }
-      })
-      .finally(() => {
+      } finally {
         if (!cancelled) {
-          setIsLoadingConversations(false);
+          if (initialLoad) {
+            setIsLoadingConversations(false);
+          }
+          timeout = setTimeout(() => void loadConversations(), 15000);
         }
-      });
+      }
+    };
+
+    void loadConversations(true);
 
     return () => {
       cancelled = true;
+      clearTimeout(timeout);
     };
   }, [authReady, t, token]);
 
@@ -285,9 +364,16 @@ export default function Messages() {
     conversations.find(
       (conversation) => conversation.conversationId === selectedId,
     ) ?? null;
+  const selectedConversationId = selectedConversation?.conversationId ?? null;
+  const normalizedSearchQuery = searchQuery.trim().toLocaleLowerCase();
+  const filteredConversations = conversations.filter((conversation) =>
+    `${conversation.conversatorDTO.fullName} ${conversation.conversatorDTO.email}`
+      .toLocaleLowerCase()
+      .includes(normalizedSearchQuery),
+  );
 
   useEffect(() => {
-    if (!token || !selectedConversation) {
+    if (!token || !selectedConversationId || isLoadingConversations) {
       setMessages([]);
       setIsLoadingMessages(false);
       setMessagesError(null);
@@ -299,13 +385,16 @@ export default function Messages() {
     setMessagesError(null);
     setSendError(null);
     setIsLoadingMessages(true);
-    getConversationMessages(selectedConversation.conversationId)
+    getConversationMessages(selectedConversationId)
       .then((response) => {
         if (!cancelled) {
           setMessages(
             [...response].sort((a, b) =>
               a.createdAt.localeCompare(b.createdAt),
             ),
+          );
+          setReadConversationIds((currentIds) =>
+            new Set(currentIds).add(selectedConversationId),
           );
         }
       })
@@ -327,7 +416,7 @@ export default function Messages() {
     return () => {
       cancelled = true;
     };
-  }, [selectedConversation, t, token]);
+  }, [isLoadingConversations, selectedConversationId, t, token]);
 
   const handleSelectConversation = (id: string) => {
     setSearchParams({ conversationId: id });
@@ -392,24 +481,40 @@ export default function Messages() {
           <h1 className="text-lg font-semibold mb-3">{t("Inbox")}</h1>
           <div className="relative">
             <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input placeholder={t("Search")} className="pl-8" readOnly />
+            <Input
+              type="search"
+              aria-label={t("Search conversations")}
+              placeholder={t("Search")}
+              className="pl-8"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+            />
           </div>
         </div>
         <div className="flex-1 overflow-y-auto">
-          {isLoadingConversations ? (
+          {isLoadingConversations && conversations.length === 0 ? (
             <p className="p-4 text-sm text-muted-foreground">
               {t("Loading conversations...")}
             </p>
-          ) : conversationsError ? (
+          ) : conversationsError && conversations.length === 0 ? (
             <p className="p-4 text-sm text-destructive" role="alert">
               {conversationsError}
             </p>
           ) : (
-            <ConversationList
-              conversations={conversations}
-              selectedId={selectedId}
-              onSelect={handleSelectConversation}
-            />
+            <>
+              {conversationsError && (
+                <p className="px-3 pt-2 text-sm text-destructive" role="alert">
+                  {conversationsError}
+                </p>
+              )}
+              <ConversationList
+                conversations={filteredConversations}
+                selectedId={selectedId}
+                isFiltered={normalizedSearchQuery.length > 0}
+                readConversationIds={readConversationIds}
+                onSelect={handleSelectConversation}
+              />
+            </>
           )}
         </div>
       </div>

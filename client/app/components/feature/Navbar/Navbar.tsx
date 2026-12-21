@@ -37,8 +37,16 @@ import {
 } from "../../../components/ui/dropdown-menu";
 import { useEffect, useState } from "react";
 import { Button } from "~/components/ui/button";
+import { getConversations, MESSAGES_READ_EVENT } from "~/apis/messaging";
 
-function NavItem({ icon, label, link, className }: NavItemProps) {
+function NavItem({
+  icon,
+  label,
+  link,
+  className,
+  hasUnread,
+  statusMessage,
+}: NavItemProps) {
   return (
     <Link
       to={link}
@@ -47,12 +55,26 @@ function NavItem({ icon, label, link, className }: NavItemProps) {
         className
       }
     >
-      <div className="opacity-50 group-hover:opacity-100 transition-opacity duration-200">
-        <div className="group-hover:rotate-4 duration-200">{icon}</div>
+      <div className="relative">
+        <div className="opacity-50 group-hover:opacity-100 transition-opacity duration-200">
+          <div className="group-hover:rotate-4 duration-200">{icon}</div>
+        </div>
+        {hasUnread && (
+          <span
+            aria-hidden="true"
+            className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-red-600"
+          />
+        )}
       </div>
       <p className="text-xs opacity-50 group-hover:opacity-100 transition-opacity duration-200">
         {label}
       </p>
+      {hasUnread && <span className="sr-only">Unread messages</span>}
+      {statusMessage && (
+        <span className="sr-only" role="status">
+          {statusMessage}
+        </span>
+      )}
     </Link>
   );
 }
@@ -238,11 +260,59 @@ function ProfileMenu({
 export default function Navbar(preferences: NavbarPreferences) {
   const [t] = useTranslation();
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [hasUnreadMessages, setHasUnreadMessages] = useState(false);
+  const [messageStatusError, setMessageStatusError] = useState<string | null>(
+    null,
+  );
   const navigate = useNavigate();
   useEffect(() => {
-    const token = localStorage.getItem("token");
-    setIsLoggedIn(!!token);
-  }, []);
+    let cancelled = false;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+
+    const refreshMessageStatus = async () => {
+      const token = localStorage.getItem("token");
+      setIsLoggedIn(Boolean(token));
+
+      if (!token) {
+        setHasUnreadMessages(false);
+        setMessageStatusError(null);
+        return;
+      }
+
+      try {
+        const conversations = await getConversations();
+        if (!cancelled) {
+          setHasUnreadMessages(
+            conversations.some(
+              (conversation) => conversation.hasUnreadMessages,
+            ),
+          );
+          setMessageStatusError(null);
+        }
+      } catch {
+        if (!cancelled) {
+          setMessageStatusError(t("Unable to check for new messages."));
+        }
+      }
+
+      if (!cancelled) {
+        timeout = setTimeout(refreshMessageStatus, 15000);
+      }
+    };
+
+    const handleMessagesRead = () => {
+      clearTimeout(timeout);
+      void refreshMessageStatus();
+    };
+
+    void refreshMessageStatus();
+    window.addEventListener(MESSAGES_READ_EVENT, handleMessagesRead);
+    return () => {
+      cancelled = true;
+      clearTimeout(timeout);
+      window.removeEventListener(MESSAGES_READ_EVENT, handleMessagesRead);
+    };
+  }, [t]);
 
   return (
     <nav className="py-2 px-5 w-full h-15 justify-center items-center flex shadow-md">
@@ -284,6 +354,8 @@ export default function Navbar(preferences: NavbarPreferences) {
                 link={isLoggedIn ? "messages" : "loginOrRegister"}
                 icon={<MessageCircleCheck />}
                 label={t("Messages")}
+                hasUnread={hasUnreadMessages}
+                statusMessage={messageStatusError}
               />
               <ProfileMenu
                 icon={<UserRound />}

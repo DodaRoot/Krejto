@@ -39,6 +39,20 @@ const conversations: Conversation[] = [
     },
     conversatorLastReadAt: null,
     createdAt: "2026-03-01T10:00:00",
+    hasUnreadMessages: false,
+  },
+  {
+    conversationId: "conversation-2",
+    conversatorDTO: {
+      id: "user-3",
+      fullName: "Blerim Gashi",
+      email: "blerim@example.com",
+      phoneNumber: null,
+      createdAt: "2026-03-02T10:00:00",
+    },
+    conversatorLastReadAt: null,
+    createdAt: "2026-03-02T10:00:00",
+    hasUnreadMessages: true,
   },
 ];
 
@@ -102,5 +116,44 @@ describe("Messages page", () => {
     );
     expect(await screen.findByText("A new message")).toBeTruthy();
     await waitFor(() => expect((input as HTMLInputElement).value).toBe(""));
+  });
+
+  it("filters conversations by contact name and email", async () => {
+    renderMessages();
+
+    const search = await screen.findByRole("searchbox", {
+      name: "Search conversations",
+    });
+    fireEvent.change(search, { target: { value: "blerim@example.com" } });
+
+    expect(
+      await screen.findByRole("heading", { name: "Blerim Gashi" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Arta Krasniqi/ })).toBeNull();
+  });
+
+  it("shows unread status on the conversation that has a new message", async () => {
+    renderMessages();
+
+    const unreadIndicator = await screen.findByRole("img", {
+      name: "Unread messages",
+    });
+    expect(unreadIndicator.closest("button")?.textContent).toContain(
+      "Blerim Gashi",
+    );
+  });
+
+  it("shows seen status on the latest outgoing message read by the contact", async () => {
+    vi.mocked(getConversations).mockResolvedValue([
+      {
+        ...conversations[0],
+        conversatorLastReadAt: "2026-03-01T10:06:00",
+      },
+      conversations[1],
+    ]);
+
+    renderMessages();
+
+    expect(await screen.findByRole("img", { name: "Seen" })).toBeTruthy();
   });
 });
