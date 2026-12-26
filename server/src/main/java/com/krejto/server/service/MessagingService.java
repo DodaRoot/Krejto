@@ -87,6 +87,10 @@ public class MessagingService {
         Conversation conversation = conversationRepository.findById(createMessageInConversation.conversationId()).orElseThrow();
         User user = userRepository.findByEmail(principal.getName()).orElseThrow(UserNotFound::new);
 
+        if (user != conversation.getUserOne() && user != conversation.getUserTwo()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+
         Message message = new Message(conversation, user, createMessageInConversation.content());
         messagingRepository.save(message);
 
